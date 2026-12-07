@@ -84,20 +84,20 @@ describe('renderPlan', () => {
         expect(a!.rel).toBe('noopener');
       }
     });
-    expect(el.querySelector('a[href="contractor/power.html?model=sixteen&door=standard"]')).not.toBeNull();
+    expect(el.querySelector('a[href="contractor/power.html?model=sixteen&door=standard&amps=30"]')).not.toBeNull();
   });
 
   it('adds the Water step with a bathroom', () => {
-    renderPlan(el, view({ bathroom: 'half' }));
+    renderPlan(el, view({ inside: ['half'] }));
     expect(el.querySelectorAll('ol > li')).toHaveLength(4);
     expect(text(el)).toContain('Your pod will need a licensed plumber to connect it to your water and sewer.');
   });
 
   it('shows the Twelve-with-shower note under the headline', () => {
-    const v = view({ bathroom: 'shower' }, null, false, 'twelve');
+    const v = view({ inside: ['shower'] }, null, false, 'twelve');
     renderPlan(el, v);
     expect(text(el)).toContain(noteText('twelveHalfBathOnly'));
-    renderPlan(el, view({ bathroom: 'half' }, null, false, 'twelve'));
+    renderPlan(el, view({ inside: ['half'] }, null, false, 'twelve'));
     expect(text(el)).not.toContain(noteText('twelveHalfBathOnly'));
   });
 

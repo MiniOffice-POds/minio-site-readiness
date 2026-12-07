@@ -6,6 +6,7 @@ export interface PlannerSnapshot {
   podX: number; podY: number; // pod centre, feet
   podUse: PodUse; objects: YardObject[];
 }
+export type InsideItem = 'half' | 'shower' | 'kitchenette' | 'none' | 'unsure';
 export type Band = 'lt25' | '25to50' | '50to100' | 'gt100' | 'unsure';
 export interface Answers {
   budget?: 'yes' | 'stretch' | 'over' | 'unsure';
@@ -26,7 +27,8 @@ export interface Answers {
   kitAccess?: 'yes' | 'no' | 'unsure';
   existingBase?: 'slab' | 'gravel' | 'deck' | 'none' | 'unsure';
   groundFlat?: 'flat' | 'steep' | 'unsure';
-  bathroom?: 'none' | 'half' | 'shower' | 'unsure';
+  /** What the pod will have inside. A set of ticks: 'half' and 'shower' never both; 'none' and 'unsure' stand alone. */
+  inside?: InsideItem[];
   panelDistance?: Band;
   panelRoute?: 'soft' | 'hard' | 'both' | 'unsure';
 }
@@ -40,7 +42,9 @@ export type NoteCode = 'softGround' | 'twelveHalfBathOnly' | 'kitUnloading' | 'c
 export interface Recommendation {
   model: ModelId; method: Method; craneFrom: 3000 | 4000 | null; base: BaseKind;
   methodReason: ReasonCode | null; baseReason: ReasonCode | null;
-  bathroom: 'none' | 'half' | 'shower'; door: 'standard' | 'flipped';
+  bathroom: 'none' | 'half' | 'shower'; kitchenette: boolean;
+  /** Power: 30A by default, 50A with a bathroom or kitchenette, and when the client is not sure. */
+  amps: 30 | 50; door: 'standard' | 'flipped';
   ramps: boolean; takeDown: 'fence' | 'other' | null; hardSurface: boolean;
   toCheck: ToCheckCode[]; notes: NoteCode[];
 }

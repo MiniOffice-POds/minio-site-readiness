@@ -33,7 +33,7 @@ describe('planSteps', () => {
     expect(steps[1]!.lines).toEqual(['A local contractor lays a gravel pad. Mini·O arranges this.']);
     expect(steps[1]!.link).toBeNull();
     expect(steps[2]!.lines).toContain('Or we can help arrange one for you.');
-    expect(steps[2]!.link!.href).toBe('contractor/power.html?model=sixteen&door=standard');
+    expect(steps[2]!.link!.href).toBe('contractor/power.html?model=sixteen&door=standard&amps=30');
     expect(steps[2]!.link!.label).toBe('Get the power spec for your contractor');
   });
   it('outside coverage: own contractor, sheets linked, no arranging offer', () => {
@@ -46,7 +46,7 @@ describe('planSteps', () => {
   it('power lines, in order', () => {
     const lines = planSteps(rec({ hardSurface: true }), seattleCovered)[2]!.lines;
     expect(lines).toEqual([
-      'An electrician adds an outdoor outlet near the pod and a breaker in your panel, and checks your panel has room.',
+      'An electrician adds a 30-amp outdoor outlet near the pod and a breaker in your panel, and checks your panel has room.',
       'Your electrician or general contractor can handle this. Give them this sheet.',
       'Or we can help arrange one for you.',
       'Your electrician will plan the route around or under the paved part.',
@@ -78,6 +78,19 @@ describe('planSteps', () => {
     expect(water.link).toBeNull();
     expect(planSteps(rec({ bathroom: 'none' }), null).some(s => s.id === 'water')).toBe(false);
   });
+  it('the Power step names the amperage in plain words, client electrician first, then the offer', () => {
+    const power = (r: Recommendation) => planSteps(r, seattleCovered)[2]!;
+    const p30 = power(rec({ amps: 30 }));
+    expect(p30.lines).toEqual([
+      'An electrician adds a 30-amp outdoor outlet near the pod and a breaker in your panel, and checks your panel has room.',
+      'Your electrician or general contractor can handle this. Give them this sheet.',
+      'Or we can help arrange one for you.',
+    ]);
+    expect(p30.link!.href).toBe('contractor/power.html?model=sixteen&door=standard&amps=30');
+    const p50 = power(rec({ amps: 50 }));
+    expect(p50.lines[0]).toBe('An electrician adds a 50-amp outdoor outlet near the pod and a breaker in your panel, and checks your panel has room.');
+    expect(p50.link!.href).toBe('contractor/power.html?model=sixteen&door=standard&amps=50');
+  });
   it('take-down, ramps and hard surface lines', () => {
     const s = planSteps(rec({ method: 'shedMule', takeDown: 'fence', ramps: true, hardSurface: true }), null);
     expect(s[0]!.lines).toContain('The fence section or gate comes down on delivery day and goes back up after.');
@@ -98,6 +111,6 @@ describe('planSteps', () => {
     const variants = [rec({ bathroom: 'shower', method: 'kit' }), rec({ method: 'talk', base: 'raised' })];
     const blob = variants.flatMap(r => [headline(r), ...planSteps(r, outside).flatMap(s => s.lines)]).join(' ').toLowerCase();
     for (const w of ['permit', 'septic', 'amperage']) expect(blob).not.toContain(w);
-    expect(blob).not.toMatch(/\bamps?\b|\b(30|50) ?a\b/);
+    expect(blob).not.toMatch(/\b(30|50) ?a\b|\bvolts?\b/); // the Power step says "30-amp" in plain words, never "30A"
   });
 });

@@ -103,7 +103,7 @@ export function toCheckText(code: ToCheckCode): string {
     case 'otherQuote': return 'Has another quote';
     case 'mustGetRight': return 'The one thing to get right';
     case 'timing': return 'Timing: client wants it as soon as possible';
-    case 'bathroom': return 'Whether the pod will have a bathroom';
+    case 'inside': return 'What the pod will have inside (not sure yet)';
     case 'panelDistance': return 'How far the electrical panel is from the spot';
     case 'panelRoute': return 'What the wiring route from the panel to the spot crosses';
     case 'baseSlab': return 'Whether your slab or patio is big enough and level';

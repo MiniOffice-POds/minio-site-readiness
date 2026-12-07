@@ -27,6 +27,15 @@
 }
 .mo-q__option:hover, .mo-q__btn:hover { border-color: var(--mo-red); }
 .mo-q__option[aria-pressed="true"] { border-color: var(--mo-red); background: #fff4f5; font-weight: 600; }
+.mo-q__check {
+  display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 10px 16px;
+  border: 2px solid var(--mo-line); border-radius: 10px; background: #fff; cursor: pointer;
+}
+.mo-q__check:hover, .mo-q__check:has(input:checked) { border-color: var(--mo-red); }
+.mo-q__check:has(input:checked) { background: #fff4f5; font-weight: 600; }
+.mo-q__check input { width: 20px; height: 20px; margin: 0; accent-color: var(--mo-red); }
+.mo-q__check:has(input:focus-visible) { outline: 3px solid var(--mo-ink); outline-offset: 2px; }
+.mo-q__btn:disabled { opacity: .5; cursor: not-allowed; }
 .mo-q__btn { text-align: center; }
 .mo-q__btn--primary { border-color: var(--mo-red); background: var(--mo-red); color: #fff; font-weight: 600; }
 .mo-q__option:focus-visible, .mo-q__btn:focus-visible, .mo-q__back:focus-visible, .mo-q__input:focus-visible,

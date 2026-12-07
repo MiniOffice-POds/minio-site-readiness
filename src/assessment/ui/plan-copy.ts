@@ -59,14 +59,14 @@ function baseStep(rec: Recommendation, location: Location | null): PlanStep {
 
 function powerStep(rec: Recommendation, location: Location | null): PlanStep {
   const lines = [
-    'An electrician adds an outdoor outlet near the pod and a breaker in your panel, and checks your panel has room.',
+    `An electrician adds a ${rec.amps}-amp outdoor outlet near the pod and a breaker in your panel, and checks your panel has room.`,
     'Your electrician or general contractor can handle this. Give them this sheet.',
   ];
   if (location?.inCoverage === true) lines.push('Or we can help arrange one for you.');
   if (rec.hardSurface) lines.push('Your electrician will plan the route around or under the paved part.');
   return {
     id: 'power', title: 'Power', lines,
-    link: { href: `contractor/power.html?model=${rec.model}&door=standard`, label: 'Get the power spec for your contractor' },
+    link: { href: `contractor/power.html?model=${rec.model}&door=standard&amps=${rec.amps}`, label: 'Get the power spec for your contractor' },
   };
 }
 

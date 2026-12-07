@@ -41,8 +41,12 @@ function answerLines(answers: Answers, rec: Recommendation): string[] {
     const copy = questionCopy(id, rec.model);
     const isText = id === 'zip' || copy.kind === 'text';
     if (copy.kind === 'text' && value === '') continue; // skipped
-    const answer = isText ? value : copy.options.find((o) => o.value === value)?.label;
-    if (answer === undefined) throw new Error(`No answer label for ${id} = ${value}`);
+    const labelOf = (v: string): string => {
+      const label = copy.options.find((o) => o.value === v)?.label;
+      if (label === undefined) throw new Error(`No answer label for ${id} = ${v}`);
+      return label;
+    };
+    const answer = Array.isArray(value) ? value.map(labelOf).join(', ') : isText ? value : labelOf(value);
     lines.push(`${copy.title}: ${answer}`);
   }
   return lines;

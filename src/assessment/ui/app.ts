@@ -125,7 +125,7 @@ export function createApp(root: HTMLElement, deps: AppDeps) {
       if (index < 0) throw new Error(`Question "${s.currentId}" is not visible for these answers`);
       renderQuestion(slot, {
         id: s.currentId, index, total: visible.length, model: view.rec.model,
-        value: s.answers[s.currentId], canGoBack: true,
+        value: s.answers[s.currentId], amps: view.rec.amps, canGoBack: true,
       });
     }
   }
@@ -152,11 +152,11 @@ export function createApp(root: HTMLElement, deps: AppDeps) {
     return visible[index + 1] ?? 'end';
   }
 
-  function onAnswer(id: QuestionId, value: string): void {
+  function onAnswer(id: QuestionId, value: string | string[]): void {
     if (!QUESTION_ORDER.includes(id)) throw new Error(`Unknown question: ${String(id)}`);
     const s = current();
     const before = compute(s).rec;
-    (s.answers as Record<string, string>)[id] = value;
+    (s.answers as Record<string, string | string[]>)[id] = value;
     change = describeChange(before, compute(s).rec);
     // "I'm not sure" stays on the question with the how-to-measure help open; Next moves on.
     // The budget question has no help to open: "Not sure yet" moves on. "More than I planned" stays,
@@ -164,7 +164,7 @@ export function createApp(root: HTMLElement, deps: AppDeps) {
     // The About you questions have no help to open, so they always move on. That includes the free
     // text, where a typed "unsure" is just text.
     const stays = id === 'budget' ? value === 'over' && compute(s).rec.model !== 'twelve'
-      : QUESTION_GROUP[id] === 'About you' ? false : value === 'unsure';
+      : QUESTION_GROUP[id] === 'About you' || Array.isArray(value) ? false : value === 'unsure';
     goTo(stays ? id : nextAfter(id));
   }
 
@@ -245,7 +245,7 @@ export function createApp(root: HTMLElement, deps: AppDeps) {
   const on = <T>(type: string, handler: (detail: T) => void): void => {
     root.addEventListener(type, (e) => handler((e as CustomEvent<T>).detail));
   };
-  on<{ id: QuestionId; value: string }>('minio:answer', (d) => onAnswer(d.id, d.value));
+  on<{ id: QuestionId; value: string | string[] }>('minio:answer', (d) => onAnswer(d.id, d.value));
   on<void>('minio:next', () => { const id = current().currentId; if (id !== 'end') goTo(nextAfter(id)); });
   on<void>('minio:back', onBack);
   on<Cta>('minio:cta', onCta);

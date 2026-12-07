@@ -85,7 +85,7 @@ describe('renderCard', () => {
   });
 
   it('card title is the headline and the rep-list heading is renamed', () => {
-    const v = view({ truckAccess: 'no', bathroom: 'half', existingBase: 'none', groundFlat: 'unsure' });
+    const v = view({ truckAccess: 'no', inside: ['half'], existingBase: 'none', groundFlat: 'unsure' });
     const el = render(v);
     expect(el.querySelector('h2')!.textContent).toBe(headline(v.rec));
     expect(el.querySelector('h2')!.textContent).toBe(
@@ -120,7 +120,7 @@ describe('renderCard', () => {
   });
 
   it('switch model button appears with the twelve shower note', () => {
-    const v = view({ bathroom: 'shower' }, null, 'twelve');
+    const v = view({ inside: ['shower'] }, null, 'twelve');
     const el = render(v);
     expect(text(el)).toContain('The Twelve fits a half bath only');
     let detail: string | null = null;
@@ -130,7 +130,7 @@ describe('renderCard', () => {
   });
 
   it('has no switch button without the twelve shower note', () => {
-    const el = render(view({ bathroom: 'half' }, null, 'twelve'));
+    const el = render(view({ inside: ['half'] }, null, 'twelve'));
     expect(Array.from(el.querySelectorAll('button')).some(b => b.textContent === 'Switch to the Sixteen')).toBe(false);
   });
 
@@ -307,7 +307,7 @@ describe('copy', () => {
       expect(noteText(n).length).toBeGreaterThan(0);
     }
     for (const c of ['zip', 'truckAccess', 'pathWidth', 'turn', 'removable', 'overhead', 'pathGround', 'powerLines',
-      'streetDistance', 'kitAccess', 'existingBase', 'groundFlat', 'bathroom', 'panelDistance', 'panelRoute',
+      'streetDistance', 'kitAccess', 'existingBase', 'groundFlat', 'inside', 'panelDistance', 'panelRoute',
       'baseSlab', 'baseGravel', 'baseDeck'] as const) {
       expect(toCheckText(c).length).toBeGreaterThan(0);
     }

@@ -60,8 +60,8 @@ describe('question copy', () => {
     expect(questionCopy('turn', 'station').options[1]!.label).toContain('24 ft');
   });
 
-  it('the bathroom help only says a plumber connects it', () => {
-    const help = questionCopy('bathroom', 'sixteen').help;
+  it('the inside help only says a plumber connects a bathroom', () => {
+    const help = questionCopy('inside', 'sixteen').help;
     expect(help).toMatch(/licensed plumber/);
     expect(help).not.toMatch(/\bft\b|feet|house/i);
   });

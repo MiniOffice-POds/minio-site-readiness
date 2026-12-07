@@ -64,7 +64,14 @@ export function recommend(snapshot: PlannerSnapshot, answers: Answers, modelOver
   const { method, craneFrom, methodReason } = methodFor(answers);
   const { base, baseReason, code } = baseFor(answers);
 
-  const bathroom = answers.bathroom === 'half' || answers.bathroom === 'shower' ? answers.bathroom : 'none';
+  const inside = answers.inside ?? [];
+  if (inside.includes('half') && inside.includes('shower')) {
+    throw new Error('recommend: "inside" has both a half bath and a bath with a shower');
+  }
+  const bathroom = inside.includes('shower') ? 'shower' : inside.includes('half') ? 'half' : 'none';
+  const kitchenette = inside.includes('kitchenette');
+  // A 30A hookup that turns out too small is the costlier mistake, so "not sure" counts as 50A.
+  const amps = bathroom !== 'none' || kitchenette || inside.includes('unsure') ? 50 : 30;
   // Only when the question is still asked: a stale fence answer must not survive a change to a wide path.
   const takeDown = method === 'shedMule' && visible.includes('removable')
     && (answers.removable === 'fence' || answers.removable === 'other') ? answers.removable : null;
@@ -78,6 +85,7 @@ export function recommend(snapshot: PlannerSnapshot, answers: Answers, modelOver
     switch (id) {
       case 'budget': return answers.budget === 'stretch' || answers.budget === 'over';
       case 'whoUses': case 'when': case 'otherQuote': case 'mustGetRight': return false;
+      case 'inside': return inside.includes('unsure'); // an array is never === 'unsure'
       default: return answers[id] === 'unsure';
     }
   });
@@ -93,7 +101,7 @@ export function recommend(snapshot: PlannerSnapshot, answers: Answers, modelOver
   if (answers.when === 'asap') notes.push('timing');
 
   return {
-    model, method, craneFrom, base, methodReason, baseReason, bathroom, door: 'standard',
+    model, method, craneFrom, base, methodReason, baseReason, bathroom, kitchenette, amps, door: 'standard',
     ramps, takeDown, hardSurface, toCheck, notes,
   };
 }

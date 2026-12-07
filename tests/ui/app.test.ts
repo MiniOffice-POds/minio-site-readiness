@@ -58,6 +58,18 @@ function choose(root: HTMLElement, id: QuestionId, value: string, model: ModelId
   button(root, label).click();
 }
 
+/** Ticks these options on the "What will the pod have inside?" question and presses Next. */
+function chooseInside(root: HTMLElement, values: string[], model: ModelId = 'sixteen'): void {
+  for (const value of values) {
+    const label = questionCopy('inside', model).options.find((o) => o.value === value)?.label;
+    if (!label) throw new Error(`no option ${value} for inside`);
+    const box = Array.from(root.querySelectorAll<HTMLInputElement>('.mo-q__check input')).find((i) => i.parentElement?.textContent === label);
+    if (!box) throw new Error(`no checkbox "${label}"`);
+    box.click();
+  }
+  button(root, 'Next').click();
+}
+
 /** Answers the four About you questions, the last one by skipping it. */
 function aboutYou(root: HTMLElement, when = 'exploring'): void {
   choose(root, 'whoUses', 'me');
@@ -71,11 +83,11 @@ function toTruck(root: HTMLElement): void {
   choose(root, 'budget', 'yes');
   aboutYou(root);
   button(root, 'Skip for now').click();
-  choose(root, 'bathroom', 'none');
+  chooseInside(root, ['none']);
 }
 
 /** The shortest way through: a truck reaches the spot, which already has a slab. */
-const SHORT_ANSWERS: Answers = { bathroom: 'none', truckAccess: 'yes', existingBase: 'slab', panelDistance: 'lt25', panelRoute: 'soft' };
+const SHORT_ANSWERS: Answers = { inside: ['none'], truckAccess: 'yes', existingBase: 'slab', panelDistance: 'lt25', panelRoute: 'soft' };
 function answerAll(root: HTMLElement): void {
   toTruck(root);
   choose(root, 'truckAccess', 'yes');
@@ -150,9 +162,9 @@ describe('createApp', () => {
     aboutYou(root);
     expect(text(root.querySelector('.mo-q')!)).toContain("What's the ZIP code where the pod is going?");
     button(root, 'Skip for now').click();
-    expect(text(root.querySelector('.mo-q')!)).toContain('Will the pod have a bathroom?');
+    expect(text(root.querySelector('.mo-q')!)).toContain('What will the pod have inside?');
     expect(text(root.querySelector('.mo-q__progress')!)).toBe('Your pod · Question 7 of 15');
-    choose(root, 'bathroom', 'none');
+    chooseInside(root, ['none']);
     expect(text(root.querySelector('.mo-q')!)).toContain('Can a truck drive right up to the spot?');
     choose(root, 'truckAccess', 'no');
     const card = text(root.querySelector('.mo-card')!);
@@ -441,7 +453,7 @@ describe('createApp', () => {
       `${questionCopy('whoUses', 'sixteen').title}: Just me`,
       `${questionCopy('when', 'sixteen').title}: Just exploring`,
       `${questionCopy('otherQuote', 'sixteen').title}: Not yet`,
-      `${questionCopy('bathroom', 'sixteen').title}: No bathroom`,
+      `${questionCopy('inside', 'sixteen').title}: None of these`,
       `${questionCopy('truckAccess', 'sixteen').title}: I'm not sure`,
     ].join('\n'));
     expect(sent.readable.toCheck).toContain(toCheckText('truckAccess'));
@@ -521,13 +533,13 @@ describe('createApp', () => {
     const storage = fakeStorage();
     storage.setItem(STORAGE_KEY, JSON.stringify({
       snapshot: { ...snapshot, model: 'station' },
-      answers: { bathroom: 'none', truckAccess: 'yes', existingBase: 'slab' },
+      answers: { inside: ['none'], truckAccess: 'yes', existingBase: 'slab' },
       currentId: 'panelDistance', contact: { email: '', firstName: '', phone: '' }, recordId: null, ctaHistory: [],
     }));
     const { root, app } = setup({ storage });
     app.restore();
     expect(root.querySelector('.mo-q details a')!.getAttribute('href'))
-      .toBe('contractor/power.html?model=station&door=standard');
+      .toBe('contractor/power.html?model=station&door=standard&amps=30');
   });
 
   it('Review Focus 2: a v2 session is ignored', () => {
@@ -569,13 +581,50 @@ describe('createApp', () => {
     expect(text(root.querySelector('.mo-q')!)).toContain('How wide is the narrowest point');
   });
 
+  it('what is inside: Next stores the selection as an array and "not sure" goes on the rep list', async () => {
+    const { root, app, storage, fetchFn } = setup();
+    app.start(snapshot);
+    choose(root, 'budget', 'yes');
+    aboutYou(root);
+    button(root, 'Skip for now').click();
+    chooseInside(root, ['half', 'kitchenette']);
+    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers.inside).toEqual(['half', 'kitchenette']);
+    expect(qTitle(root)).toBe(questionCopy('truckAccess', 'sixteen').title);
+    button(root, 'Back').click();
+    expect(qTitle(root)).toBe(questionCopy('inside', 'sixteen').title);
+    button(root, 'Next').click(); // the stored selection is still ticked
+    choose(root, 'truckAccess', 'yes');
+    choose(root, 'existingBase', 'slab');
+    expect(root.querySelector<HTMLAnchorElement>('.mo-q details a')!.getAttribute('href'))
+      .toBe('contractor/power.html?model=sixteen&door=standard&amps=50');
+    choose(root, 'panelDistance', 'lt25');
+    choose(root, 'panelRoute', 'soft');
+    cardButton(root, "Let's talk").click();
+    fillLeadForm(root, 'sam@example.com');
+    await flush();
+    const sent = body(fetchFn);
+    expect(sent.answers.inside).toEqual(['half', 'kitchenette']);
+    expect(sent.readable.answers).toContain(`${questionCopy('inside', 'sixteen').title}: ${questionCopy('inside', 'sixteen').options[0]!.label}, A kitchenette`);
+    expect(sent.recommendation.amps).toBe(50);
+  });
+
+  it('what is inside: "not sure" shows the check text and 50A', () => {
+    const { root, app } = setup();
+    app.start(snapshot);
+    choose(root, 'budget', 'yes');
+    aboutYou(root);
+    button(root, 'Skip for now').click();
+    chooseInside(root, ['unsure']);
+    expect(text(root.querySelector('.mo-card')!)).toContain(toCheckText('inside'));
+  });
+
   it('Review Focus 3: switching model while on removable lands on a visible question', () => {
     const { root, app } = setup();
     app.start({ ...snapshot, model: 'twelve' });
     choose(root, 'budget', 'yes', 'twelve');
     aboutYou(root);
     button(root, 'Skip for now').click();
-    choose(root, 'bathroom', 'none', 'twelve');
+    chooseInside(root, ['none'], 'twelve');
     choose(root, 'truckAccess', 'no', 'twelve');
     choose(root, 'pathWidth', 'narrow', 'twelve');
     expect(qTitle(root)).toBe(questionCopy('turn', 'twelve').title);
@@ -591,7 +640,7 @@ describe('createApp', () => {
     const storage = fakeStorage();
     storage.setItem(STORAGE_KEY, JSON.stringify({
       snapshot: { ...snapshot, model: 'twelve' },
-      answers: { bathroom: 'none', truckAccess: 'yes', pathWidth: 'narrow' },
+      answers: { inside: ['none'], truckAccess: 'yes', pathWidth: 'narrow' },
       currentId: 'existingBase', contact: { email: '', firstName: '', phone: '' }, recordId: null, ctaHistory: [],
     }));
     const { root, app } = setup({ storage });
@@ -607,7 +656,7 @@ describe('createApp', () => {
     choose(root, 'budget', 'yes', 'twelve');
     aboutYou(root);
     button(root, 'Skip for now').click();
-    choose(root, 'bathroom', 'shower', 'twelve');
+    chooseInside(root, ['shower'], 'twelve');
     choose(root, 'truckAccess', 'no', 'twelve');
     choose(root, 'pathWidth', 'wide', 'twelve');
     choose(root, 'turn', 'roomy', 'twelve');
@@ -637,11 +686,11 @@ describe('createApp', () => {
     choose(root, 'budget', 'yes', 'twelve');
     aboutYou(root);
     button(root, 'Skip for now').click();
-    choose(root, 'bathroom', 'shower', 'twelve');
+    chooseInside(root, ['shower'], 'twelve');
     expect(qTitle(root)).toBe(questionCopy('truckAccess', 'twelve').title);
     cardButton(root, 'Switch to the Sixteen').click();
     expect(qTitle(root)).toBe(questionCopy('truckAccess', 'sixteen').title);
-    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers).toEqual({ budget: 'yes', whoUses: 'me', when: 'exploring', otherQuote: 'no', mustGetRight: '', bathroom: 'shower' });
+    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers).toEqual({ budget: 'yes', whoUses: 'me', when: 'exploring', otherQuote: 'no', mustGetRight: '', inside: ['shower'] });
   });
 
   it('start() with a model of different clearances clears path width and overhead; the same model keeps them', () => {
@@ -698,7 +747,7 @@ describe('createApp', () => {
     const summary = root.querySelector('.print-summary');
     expect(summary).not.toBeNull();
     const t = text(summary!);
-    expect(t).toContain(headline(recommend(snapshot, { bathroom: 'none', truckAccess: 'unsure' })));
+    expect(t).toContain(headline(recommend(snapshot, { inside: ['none'], truckAccess: 'unsure' })));
     expect(t).toContain('Delivery and site prep:');
     expect(t).toContain('Ready to ship about');
     expect(t).toContain("We'll check these with you on the call");
@@ -706,7 +755,7 @@ describe('createApp', () => {
     expect(t).toContain("I'm not sure");
     const steps = Array.from(summary!.querySelectorAll('ol > li')).map((li) => li.firstChild!.textContent);
     expect(steps).toEqual(['Delivery', 'Base', 'Power']);
-    expect(t).toContain('An electrician adds an outdoor outlet near the pod');
+    expect(t).toContain('An electrician adds a 30-amp outdoor outlet near the pod');
   });
 
 describe('About you in the app', () => {

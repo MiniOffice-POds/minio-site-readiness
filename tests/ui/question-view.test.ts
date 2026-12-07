@@ -13,7 +13,7 @@ function render(over: Partial<View> = {}): HTMLElement {
   const el = document.createElement('div');
   document.body.append(el);
   renderQuestion(el, {
-    id: 'pathWidth', index: 0, total: 5, model: 'twelve', value: undefined, canGoBack: false, ...over,
+    id: 'pathWidth', index: 0, total: 5, model: 'twelve', amps: 30, value: undefined, canGoBack: false, ...over,
   });
   return el;
 }
@@ -180,7 +180,7 @@ describe('renderQuestion', () => {
   it('links the power spec from the panel question, with the standard door', () => {
     const el = render({ id: 'panelDistance', model: 'twelve' });
     const a = el.querySelector('details a') as HTMLAnchorElement;
-    expect(a.getAttribute('href')).toBe('contractor/power.html?model=twelve&door=standard');
+    expect(a.getAttribute('href')).toBe('contractor/power.html?model=twelve&door=standard&amps=30');
     expect(a.target).toBe('_blank');
     expect(a.textContent).toBe('Get the power spec for your contractor');
   });
@@ -372,5 +372,82 @@ describe('About you questions', () => {
     expect(el.querySelector('textarea')!.value).toBe('<img src=x onerror=alert(1)><b>hi</b>');
     expect(el.querySelector('img')).toBeNull();
     expect(el.querySelector('b')).toBeNull();
+  });
+});
+
+describe('renderQuestion: the "multi" kind (what is inside)', () => {
+  const box = (el: HTMLElement, label: string): HTMLInputElement => {
+    const i = Array.from(el.querySelectorAll<HTMLInputElement>('.mo-q__check input')).find((x) => x.parentElement?.textContent === label);
+    if (!i) throw new Error(`no checkbox "${label}"`);
+    return i;
+  };
+  const LABEL = Object.fromEntries(questionCopy('inside', 'sixteen').options.map((o) => [o.value, o.label]));
+  const ticked = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLInputElement>('.mo-q__check input'))
+    .filter((i) => i.checked).map((i) => i.parentElement!.textContent);
+  const draw = (over: Partial<View> = {}) => render({ id: 'inside', model: 'sixteen', ...over });
+
+  it('shows one checkbox per option and Next disabled until something is ticked', () => {
+    const el = draw();
+    expect(el.querySelectorAll('.mo-q__check input[type="checkbox"]')).toHaveLength(5);
+    expect(button(el, 'Next').disabled).toBe(true);
+    box(el, LABEL.kitchenette!).click();
+    expect(button(el, 'Next').disabled).toBe(false);
+  });
+
+  it('pre-ticks the stored selection', () => {
+    expect(ticked(draw({ value: ['half', 'kitchenette'] }))).toEqual([LABEL.half, LABEL.kitchenette]);
+  });
+
+  it('Next sends the whole selection as an array, in option order', () => {
+    const el = draw();
+    const events = listen(el, 'minio:answer');
+    box(el, LABEL.kitchenette!).click();
+    box(el, LABEL.half!).click();
+    button(el, 'Next').click();
+    expect(events).toEqual([{ id: 'inside', value: ['half', 'kitchenette'] }]);
+  });
+
+  it('half and shower are exclusive', () => {
+    const el = draw();
+    box(el, LABEL.half!).click();
+    box(el, LABEL.shower!).click();
+    expect(ticked(el)).toEqual([LABEL.shower]);
+    box(el, LABEL.half!).click();
+    expect(ticked(el)).toEqual([LABEL.half]);
+  });
+
+  it('half or shower stays with the kitchenette', () => {
+    const el = draw();
+    box(el, LABEL.kitchenette!).click();
+    box(el, LABEL.shower!).click();
+    expect(ticked(el)).toEqual([LABEL.shower, LABEL.kitchenette]);
+  });
+
+  it('"None of these" and "Not sure" clear the others, and picking something else clears them', () => {
+    const el = draw({ value: ['half', 'kitchenette'] });
+    box(el, LABEL.none!).click();
+    expect(ticked(el)).toEqual([LABEL.none]);
+    box(el, LABEL.unsure!).click();
+    expect(ticked(el)).toEqual([LABEL.unsure]);
+    box(el, LABEL.half!).click();
+    expect(ticked(el)).toEqual([LABEL.half]);
+    box(el, LABEL.none!).click();
+    box(el, LABEL.kitchenette!).click();
+    expect(ticked(el)).toEqual([LABEL.kitchenette]);
+  });
+
+  it('unticking everything disables Next again', () => {
+    const el = draw({ value: ['half'] });
+    box(el, LABEL.half!).click();
+    expect(button(el, 'Next').disabled).toBe(true);
+  });
+
+  it('has a single Next button', () => {
+    expect(Array.from(draw({ value: ['half'] }).querySelectorAll('button')).filter((b) => b.textContent === 'Next')).toHaveLength(1);
+  });
+
+  it('links the power spec with the amperage it was given', () => {
+    const a = render({ id: 'panelDistance', amps: 50 }).querySelector('details a') as HTMLAnchorElement;
+    expect(a.getAttribute('href')).toBe('contractor/power.html?model=twelve&door=standard&amps=50');
   });
 });

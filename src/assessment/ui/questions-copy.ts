@@ -11,7 +11,7 @@ export interface QuestionCopy {
   help: string;
   /** The numbered how-to-measure steps. Step n matches callout n in the drawing. */
   steps: string[];
-  /** 'choice' (default): one button per option. 'text': free text with Skip. 'multi': several options at once (Task 6). */
+  /** 'choice' (default): one button per option. 'text': free text with Skip. 'multi': several options at once, ticked then confirmed with Next. */
   kind?: 'choice' | 'text' | 'multi';
   /** A contractor spec sheet linked from the how-to-measure section (spec 9). */
   specLink?: 'base' | 'power';
@@ -112,16 +112,18 @@ export function questionCopy(id: QuestionId, model: ModelId): QuestionCopy {
         steps: ['Check the address of the spot where the pod is going and find its ZIP code.'],
       };
 
-    case 'bathroom':
+    case 'inside':
       return {
-        title: 'Will the pod have a bathroom?',
+        kind: 'multi',
+        title: 'What will the pod have inside?',
         options: [
-          { value: 'none', label: 'No bathroom' },
           { value: 'half', label: 'A half bath (toilet and sink)' },
           { value: 'shower', label: 'A bath with a shower' },
+          { value: 'kitchenette', label: 'A kitchenette' },
+          { value: 'none', label: 'None of these' },
           NOT_SURE,
         ],
-        help: 'A half bath has a toilet and a sink. The other choice adds a shower. A licensed plumber connects the pod to water and sewer.',
+        help: 'Pick everything that applies. A half bath has a toilet and a sink. The other choice adds a shower, so you can pick one or the other. A licensed plumber connects a bathroom to water and sewer. A kitchenette is a small kitchen area.',
         steps: [
           'Look at the half bath in the drawing: a toilet and a sink.',
           'Look at the bath with a shower, which adds a shower stall.',

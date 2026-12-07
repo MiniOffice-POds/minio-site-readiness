@@ -155,7 +155,7 @@ const DRAWINGS: Record<Exclude<QuestionId, Undrawn>, (model: ModelId) => string>
     + box(246, 80, 46, 18, RED_LT, RED, 2, 4) + label(269, 93, 'ZIP', { size: 13, bold: true, color: RED })
     + callout(1, 312, 89)),
 
-  bathroom: () => svg('Two bathroom plans from above: a half bath with a toilet and a sink, and a bath that adds a shower stall',
+  inside: () => svg('Two bathroom plans from above: a half bath with a toilet and a sink, and a bath that adds a shower stall',
     label(87, 17, 'Half bath', { bold: true }) + label(253, 17, 'Bath with shower', { bold: true })
     + room(14, 26, 146, 142, 64) + toilet(28, 32, RED, RED_LT) + sink(100, 32, RED, RED_LT)
     + room(180, 26, 146, 142, 206) + toilet(194, 32, INK, WHITE) + sink(266, 32, INK, WHITE)

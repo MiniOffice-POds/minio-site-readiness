@@ -16,7 +16,7 @@ function payload(overrides: Partial<SubmissionPayload> = {}): SubmissionPayload 
   if (!location) throw new Error('test setup: no location for 98101');
   const recommendation: Recommendation = {
     model: 'sixteen', method: 'shedMule', craneFrom: null, base: 'gravel',
-    methodReason: null, baseReason: null, bathroom: 'none', door: 'standard',
+    methodReason: null, baseReason: null, bathroom: 'none', kitchenette: false, amps: 30, door: 'standard',
     ramps: false, takeDown: null, hardSurface: false, toCheck: [], notes: [],
   };
   const answers = { zip: '98101', panelDistance: '25to50' as const };

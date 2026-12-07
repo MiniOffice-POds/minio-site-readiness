@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { recommend, minClearance } from '../../src/assessment/core/rules';
-import type { PlannerSnapshot } from '../../src/assessment/core/types';
+import { planSteps } from '../../src/assessment/ui/plan-copy';
+import type { InsideItem, PlannerSnapshot } from '../../src/assessment/core/types';
 
 const snapshot: PlannerSnapshot = {
   model: 'sixteen', rotation: 0, yardW: 40, yardD: 30, podX: 20, podY: 15, podUse: 'office', objects: [],
@@ -10,7 +11,7 @@ describe('recommend', () => {
   it('starting card is tilt trailer and gravel', () => {
     expect(recommend(snapshot, {})).toEqual({
       model: 'sixteen', method: 'tiltTrailer', craneFrom: null, base: 'gravel',
-      methodReason: null, baseReason: null, bathroom: 'none', door: 'standard',
+      methodReason: null, baseReason: null, bathroom: 'none', kitchenette: false, amps: 30, door: 'standard',
       ramps: false, takeDown: null, hardSurface: false, toCheck: [], notes: [],
     });
   });
@@ -65,7 +66,7 @@ describe('recommend', () => {
   it('a stretch or over-budget answer adds the budget check, first in the list', () => {
     expect(recommend(snapshot, { budget: 'stretch' }).toCheck).toEqual(['budget']);
     expect(recommend(snapshot, { budget: 'over' }).toCheck).toContain('budget');
-    expect(recommend(snapshot, { budget: 'over', bathroom: 'unsure' }).toCheck).toEqual(['budget', 'bathroom']);
+    expect(recommend(snapshot, { budget: 'over', inside: ['unsure'] }).toCheck).toEqual(['budget', 'inside']);
   });
   it('a yes or a "not sure yet" budget answer does not add the budget check', () => {
     expect(recommend(snapshot, { budget: 'yes' }).toCheck).not.toContain('budget');
@@ -76,8 +77,8 @@ describe('recommend', () => {
     expect(recommend(snapshot, { truckAccess: 'yes', pathWidth: 'unsure' }).toCheck).toEqual([]);
   });
   it('toCheck lists unsure visible answers in question order, then the base code', () => {
-    const r = recommend(snapshot, { bathroom: 'unsure', existingBase: 'slab', truckAccess: 'unsure' });
-    expect(r.toCheck).toEqual(['bathroom', 'truckAccess', 'baseSlab']);
+    const r = recommend(snapshot, { inside: ['unsure'], existingBase: 'slab', truckAccess: 'unsure' });
+    expect(r.toCheck).toEqual(['inside', 'truckAccess', 'baseSlab']);
     expect(r.bathroom).toBe('none');
     expect(r.door).toBe('standard');
     const r2 = recommend(snapshot, { panelRoute: 'unsure', existingBase: 'slab' });
@@ -103,8 +104,8 @@ describe('recommend', () => {
   });
   it('twelve with shower note', () => {
     const twelve = { ...snapshot, model: 'twelve' as const };
-    expect(recommend(twelve, { bathroom: 'shower' }).notes).toContain('twelveHalfBathOnly');
-    const r = recommend(twelve, { bathroom: 'shower' }, 'sixteen');
+    expect(recommend(twelve, { inside: ['shower'] }).notes).toContain('twelveHalfBathOnly');
+    const r = recommend(twelve, { inside: ['shower'] }, 'sixteen');
     expect(r.notes).not.toContain('twelveHalfBathOnly');
     expect(r.model).toBe('sixteen');
   });
@@ -114,7 +115,7 @@ describe('recommend', () => {
   });
   it('notes come in the documented order', () => {
     const twelve = { ...snapshot, model: 'twelve' as const, objects: [{ type: 'shed', x: 29, y: 15, w: 2, h: 2 }] };
-    const r = recommend(twelve, { truckAccess: 'no', overhead: 'other', powerLines: 'yes', pathGround: 'soft', bathroom: 'shower' });
+    const r = recommend(twelve, { truckAccess: 'no', overhead: 'other', powerLines: 'yes', pathGround: 'soft', inside: ['shower'] });
     expect(r.notes).toEqual(['softGround', 'twelveHalfBathOnly', 'kitUnloading', 'clearance']);
   });
   it('removable fence keeps the shed mule and names it', () => {
@@ -242,5 +243,54 @@ describe('About you answers', () => {
     expect(typed.method).toBe(plain.method);
     expect(typed.base).toBe(plain.base);
     expect(typed).toEqual(plain);
+  });
+
+  describe('what is inside the pod', () => {
+    const amps = (inside: InsideItem[]) => recommend(snapshot, { inside }).amps;
+    it('power is 30A by default and 50A with a bathroom or kitchenette', () => {
+      expect(recommend(snapshot, {}).amps).toBe(30);
+      expect(amps([])).toBe(30);
+      expect(amps(['none'])).toBe(30);
+      expect(amps(['half'])).toBe(50);
+      expect(amps(['shower'])).toBe(50);
+      expect(amps(['kitchenette'])).toBe(50);
+      expect(amps(['half', 'kitchenette'])).toBe(50);
+    });
+    it('"not sure" counts as 50A and goes on the rep list', () => {
+      const r = recommend(snapshot, { inside: ['unsure'] });
+      expect(r.amps).toBe(50);
+      expect(r.toCheck).toContain('inside');
+      expect(r.bathroom).toBe('none');
+    });
+    it('other answers do not add an inside check', () => {
+      expect(recommend(snapshot, { inside: ['half', 'kitchenette'] }).toCheck).toEqual([]);
+    });
+    it('a kitchenette alone is not a bathroom', () => {
+      const r = recommend(snapshot, { inside: ['kitchenette'] });
+      expect(r.kitchenette).toBe(true);
+      expect(r.bathroom).toBe('none');
+      expect(planSteps(r, null).some((s) => s.id === 'water')).toBe(false);
+    });
+    it('bathroom comes from the half-bath and shower answers', () => {
+      expect(recommend(snapshot, { inside: ['half'] }).bathroom).toBe('half');
+      expect(recommend(snapshot, { inside: ['shower', 'kitchenette'] }).bathroom).toBe('shower');
+      expect(recommend(snapshot, { inside: ['none'] }).kitchenette).toBe(false);
+    });
+    it('both bathroom answers at once is an error', () => {
+      expect(() => recommend(snapshot, { inside: ['half', 'shower'] })).toThrow(/both/);
+    });
+    it('a shower on a Twelve still adds the half-bath note', () => {
+      const twelve = { ...snapshot, model: 'twelve' as const };
+      expect(recommend(twelve, { inside: ['shower'] }).notes).toContain('twelveHalfBathOnly');
+    });
+    it('delivery is identical with a shower and with nothing', () => {
+      for (const answers of [{}, { truckAccess: 'no' as const, pathWidth: 'narrow' as const }]) {
+        const a = recommend(snapshot, { ...answers, inside: ['shower'] });
+        const b = recommend(snapshot, { ...answers, inside: [] });
+        expect(a.method).toBe(b.method);
+        expect(a.craneFrom).toBe(b.craneFrom);
+        expect(a.methodReason).toBe(b.methodReason);
+      }
+    });
   });
 });

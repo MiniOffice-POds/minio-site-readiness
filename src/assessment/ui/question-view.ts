@@ -8,14 +8,17 @@ import { QUESTION_GROUP } from '../core/questions';
 import { MODELS } from '../core/data';
 import { rangeLine } from './copy';
 import { NO_DRAWING, drawing, panelDrawing } from './drawings';
-import { PANEL_EXPLAINER, questionCopy } from './questions-copy';
+import { PANEL_EXPLAINER, questionCopy, type QuestionCopy } from './questions-copy';
 
 export interface QuestionView {
   id: QuestionId;
   index: number; // zero-based position among the visible questions
   total: number;
   model: ModelId; // the effective model (after any "Switch to")
-  value: string | undefined;
+  /** The stored answer: a string, or the ticked options for a "multi" question. */
+  value: string | string[] | undefined;
+  /** Power for the spec link: 30A, or 50A with a bathroom or kitchenette. */
+  amps: 30 | 50;
   canGoBack: boolean;
 }
 
@@ -43,12 +46,18 @@ function button(label: string, className: string, onClick: () => void): HTMLButt
   return b;
 }
 
+/** The stored answer of a one-value question. */
+function stringValue(q: QuestionView): string | undefined {
+  if (Array.isArray(q.value)) throw new Error(`renderQuestion: "${q.id}" has a list answer but is not a "multi" question`);
+  return q.value;
+}
+
 function zipControls(el: HTMLElement, q: QuestionView): HTMLElement {
   const wrap = h('div', 'mo-q__zip');
 
   const input = h('input', 'mo-q__input');
   input.type = 'text';
-  input.value = q.value ?? '';
+  input.value = stringValue(q) ?? '';
   input.maxLength = 10;
   input.autocomplete = 'postal-code';
   input.setAttribute('aria-labelledby', TITLE_ID);
@@ -82,13 +91,58 @@ function zipControls(el: HTMLElement, q: QuestionView): HTMLElement {
   return wrap;
 }
 
+/** Options that stand alone: ticking one clears the rest. */
+const STANDALONE = ['none', 'unsure'];
+/** Options of which only one can be ticked (a half bath or a bath with a shower). */
+const EXCLUSIVE = ['half', 'shower'];
+
+/** Checkboxes (kind 'multi'): Next stores everything ticked, as a list in option order. */
+function multiControls(el: HTMLElement, q: QuestionView, options: QuestionCopy['options']): HTMLElement {
+  if (q.value !== undefined && !Array.isArray(q.value)) {
+    throw new Error(`renderQuestion: "${q.id}" is a "multi" question but has a single-value answer`);
+  }
+  const ticked = new Set<string>(q.value ?? []);
+  const wrap = h('div', 'mo-q__options mo-q__multi');
+  wrap.setAttribute('role', 'group');
+  wrap.setAttribute('aria-labelledby', TITLE_ID);
+  const next = button('Next', 'mo-q__btn mo-q__btn--primary', () => {
+    emit(el, 'minio:answer', { id: q.id, value: options.map((o) => o.value).filter((v) => ticked.has(v)) });
+  });
+  const inputs = new Map<string, HTMLInputElement>();
+  const sync = (): void => {
+    for (const [value, input] of inputs) input.checked = ticked.has(value);
+    next.disabled = ticked.size === 0;
+  };
+  for (const opt of options) {
+    const label = h('label', 'mo-q__check');
+    const input = h('input');
+    input.type = 'checkbox';
+    input.addEventListener('change', () => {
+      if (!input.checked) { ticked.delete(opt.value); sync(); return; }
+      if (STANDALONE.includes(opt.value)) ticked.clear();
+      else for (const v of STANDALONE) ticked.delete(v);
+      if (EXCLUSIVE.includes(opt.value)) for (const v of EXCLUSIVE) ticked.delete(v);
+      ticked.add(opt.value);
+      sync();
+    });
+    inputs.set(opt.value, input);
+    label.append(input, document.createTextNode(opt.label));
+    wrap.append(label);
+  }
+  sync();
+  const row = h('div', 'mo-q__row mo-q__next');
+  row.append(next);
+  wrap.append(row);
+  return wrap;
+}
+
 const TEXT_MAX = 500;
 
 /** A free-text question (kind 'text'): Next stores what was typed, Skip stores ''. */
 function textControls(el: HTMLElement, q: QuestionView): HTMLElement {
   const wrap = h('div', 'mo-q__text');
   const area = h('textarea', 'mo-q__input mo-q__textarea');
-  area.value = q.value ?? '';
+  area.value = stringValue(q) ?? '';
   area.maxLength = TEXT_MAX;
   area.rows = 4;
   area.setAttribute('aria-labelledby', TITLE_ID);
@@ -119,7 +173,7 @@ function specLink(kind: 'base' | 'power', q: QuestionView): HTMLElement {
   const a = h('a', undefined, `Get the ${kind} spec for your contractor`);
   a.href = kind === 'base'
     ? `contractor/base.html?model=${q.model}`
-    : `contractor/power.html?model=${q.model}&door=standard`; // every pod has the standard door
+    : `contractor/power.html?model=${q.model}&door=standard&amps=${q.amps}`; // every pod has the standard door
   a.target = '_blank';
   a.rel = 'noopener';
   p.append(a);
@@ -171,7 +225,7 @@ export function renderQuestion(el: HTMLElement, q: QuestionView): void {
   } else if (copy.kind === 'text') {
     controls = textControls(el, q);
   } else if (copy.kind === 'multi') {
-    throw new Error(`renderQuestion: "multi" questions are not built yet ("${q.id}")`);
+    controls = multiControls(el, q, copy.options);
   } else {
     controls = h('div', 'mo-q__options');
     controls.setAttribute('role', 'group');
@@ -201,7 +255,7 @@ export function renderQuestion(el: HTMLElement, q: QuestionView): void {
   }
   // Once a question has an answer (including "I'm not sure", which stays here with the help open),
   // Next moves on. The ZIP question has its own Next.
-  if (q.id !== 'zip' && copy.kind !== 'text' && q.value !== undefined) {
+  if (q.id !== 'zip' && copy.kind !== 'text' && copy.kind !== 'multi' && q.value !== undefined) {
     const row = h('div', 'mo-q__row mo-q__next');
     row.append(button('Next', 'mo-q__btn mo-q__btn--primary', () => emit(el, 'minio:next')));
     el.append(row);

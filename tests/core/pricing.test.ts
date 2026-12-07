@@ -11,7 +11,7 @@ const snapshot: PlannerSnapshot = {
 function rec(overrides: Partial<Recommendation> = {}): Recommendation {
   return {
     model: 'sixteen', method: 'tiltTrailer', craneFrom: null, base: 'gravel',
-    methodReason: null, baseReason: null, bathroom: 'none', door: 'standard',
+    methodReason: null, baseReason: null, bathroom: 'none', kitchenette: false, amps: 30, door: 'standard',
     ramps: false, takeDown: null, hardSurface: false, toCheck: [], notes: [], ...overrides,
   };
 }
@@ -171,7 +171,7 @@ describe('priceRecommendation', () => {
   });
 
   it('plumbing is priced at the 25-50 ft band with no distance question', () => {
-    const rec = recommend(snapshot, { bathroom: 'half' });
+    const rec = recommend(snapshot, { inside: ['half'] });
     const s = priceRecommendation(rec, loc('98101'), {});
     if (s.mode !== 'range') throw new Error('expected range');
     const p = s.lines.find(l => l.id === 'plumbing')!;

@@ -1,7 +1,7 @@
 import type { Answers, QuestionId } from './types';
 
 export const QUESTION_ORDER: QuestionId[] = [
-  'budget', 'whoUses', 'when', 'otherQuote', 'mustGetRight', 'zip', 'bathroom', 'truckAccess', 'pathWidth', 'turn', 'removable', 'overhead', 'pathGround',
+  'budget', 'whoUses', 'when', 'otherQuote', 'mustGetRight', 'zip', 'inside', 'truckAccess', 'pathWidth', 'turn', 'removable', 'overhead', 'pathGround',
   'powerLines', 'streetDistance', 'kitAccess', 'existingBase', 'groundFlat', 'panelDistance', 'panelRoute',
 ];
 
@@ -10,7 +10,7 @@ export type QuestionGroup = 'Your price range' | 'About you' | 'Your pod' | 'Get
 export const QUESTION_GROUP: Record<QuestionId, QuestionGroup> = {
   budget: 'Your price range',
   whoUses: 'About you', when: 'About you', otherQuote: 'About you', mustGetRight: 'About you',
-  zip: 'Your pod', bathroom: 'Your pod',
+  zip: 'Your pod', inside: 'Your pod',
   truckAccess: 'Getting it there', pathWidth: 'Getting it there', turn: 'Getting it there',
   removable: 'Getting it there', overhead: 'Getting it there', pathGround: 'Getting it there',
   powerLines: 'Getting it there', streetDistance: 'Getting it there', kitAccess: 'Getting it there',
