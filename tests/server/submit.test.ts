@@ -216,6 +216,16 @@ describe('buildFields', () => {
     expect(toCheck('')).not.toContain('Access note');
   });
 
+  it('leaves out a stale access note once the truck can reach the spot', () => {
+    const p = payload();
+    const readable = buildReadable({
+      rec: p.recommendation, cost: p.cost, lead: p.lead, location: p.location,
+      answers: { truckAccess: 'yes', accessNotes: 'x' },
+    });
+    expect(readable.toCheck).not.toContain('Access note');
+    expect(readable.answers).not.toContain('x');
+  });
+
   it('leaves out Submission Date on update', () => {
     expect(buildFields(payload(), false)).not.toHaveProperty('Submission Date');
   });
