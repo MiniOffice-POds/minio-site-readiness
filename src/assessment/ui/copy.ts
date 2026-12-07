@@ -1,6 +1,7 @@
 // Client-facing copy for the recommendation card (spec 5.2, 5.3, 6). Plain English: clients
 // have no construction knowledge. Fred reviews every string here.
 import { KIT_ACCESS_FT, MODELS } from '../core/data';
+import { PRICE_RANGES } from '../core/price-range';
 import type {
   BaseKind, CostSummary, LeadTime, Location, Method, ModelId, NoteCode, ReasonCode, Recommendation,
   SideItem, ToCheckCode,
@@ -84,6 +85,7 @@ export function reasonText(code: ReasonCode): string {
 
 export function toCheckText(code: ToCheckCode): string {
   switch (code) {
+    case 'budget': return 'Talk through budget and options, e.g. a smaller pod';
     case 'zip': return 'Your ZIP code';
     case 'truckAccess': return 'Whether a truck can drive up to the spot';
     case 'pathWidth': return 'How wide the narrowest point on the way in is';
@@ -121,6 +123,12 @@ export function noteText(code: NoteCode): string {
 export function formatMoney(n: number): string {
   if (!Number.isFinite(n)) throw new Error(`formatMoney: not a finite number: ${n}`);
   return `$${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
+}
+
+/** "Most Sixteen projects land between $44,000 and $58,000, delivered and hooked up." (spec 5.1) */
+export function rangeLine(model: ModelId): string {
+  const { low, high } = PRICE_RANGES[model];
+  return `Most ${MODELS[model].name} projects land between ${formatMoney(low)} and ${formatMoney(high)}, delivered and hooked up.`;
 }
 
 /** "$X – $Y", one figure when low = high, "+" suffix for "and up". */

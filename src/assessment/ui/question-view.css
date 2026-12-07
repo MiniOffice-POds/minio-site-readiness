@@ -54,3 +54,10 @@
 .mo-q__next { margin-bottom: 16px; }
 
 .mo-q__back { padding: 8px 0; border: 0; background: none; color: var(--mo-muted); font: inherit; text-decoration: underline; cursor: pointer; }
+
+/* The price screen's range card (spec 5.1). */
+.mo-q__range { margin: 0 0 16px; padding: 14px 16px; border: 1px solid var(--mo-line); border-radius: 12px; background: #f7f8f9; }
+.mo-q__range p { margin: 0; }
+.mo-q__range-line { font-size: 18px; font-weight: 600; line-height: 1.3; }
+.mo-q__range-note { margin-top: 8px !important; color: var(--mo-muted); font-size: 15px; }
+.mo-q__range--offer .mo-q__range-line { margin-bottom: 12px; }

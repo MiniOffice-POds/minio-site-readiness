@@ -23,7 +23,7 @@ export interface AppDeps {
 }
 
 // Bump the key whenever Answers or the visibility rules change: restore() throws on a hidden current question.
-const STORAGE_KEY = 'minio-assessment-v3';
+const STORAGE_KEY = 'minio-assessment-v4';
 const SUBMIT_URL = '/api/submit';
 const CTA_URL = { design: 'https://minioffice.co/quote', talk: 'https://minioffice.co/lets-talk' } as const;
 
@@ -159,7 +159,10 @@ export function createApp(root: HTMLElement, deps: AppDeps) {
     (s.answers as Record<string, string>)[id] = value;
     change = describeChange(before, compute(s).rec);
     // "I'm not sure" stays on the question with the how-to-measure help open; Next moves on.
-    goTo(value === 'unsure' ? id : nextAfter(id));
+    // The budget question has no help to open: "Not sure yet" moves on. "More than I planned" stays,
+    // to show the Twelve's range and "Switch to the Twelve" (spec 5.1), unless it is the Twelve.
+    const stays = id === 'budget' ? value === 'over' && compute(s).rec.model !== 'twelve' : value === 'unsure';
+    goTo(stays ? id : nextAfter(id));
   }
 
   function onBack(): void {

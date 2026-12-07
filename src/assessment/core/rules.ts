@@ -71,7 +71,10 @@ export function recommend(snapshot: PlannerSnapshot, answers: Answers, modelOver
   const ramps = method === 'shedMule' && answers.pathGround === 'shortSteps';
   const hardSurface = answers.panelRoute === 'hard' || answers.panelRoute === 'both';
 
-  const toCheck: ToCheckCode[] = visible.filter((id) => answers[id] === 'unsure');
+  // "Not sure yet" on the budget is not something to check; only a stretch or an over-budget answer is.
+  const toCheck: ToCheckCode[] = visible.filter((id) => (id === 'budget'
+    ? answers.budget === 'stretch' || answers.budget === 'over'
+    : answers[id] === 'unsure'));
   if (code) toCheck.push(code);
 
   const notes: NoteCode[] = [];

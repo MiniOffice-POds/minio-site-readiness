@@ -39,6 +39,20 @@ export function questionCopy(id: QuestionId, model: ModelId): QuestionCopy {
   const m = MODELS[model];
   const turnFt = MULE_TURN_FT[model];
   switch (id) {
+    case 'budget':
+      return {
+        title: 'Does this fit your budget?',
+        options: [
+          { value: 'yes', label: 'Yes' },
+          { value: 'stretch', label: "It's a stretch" },
+          { value: 'over', label: "It's more than I planned" },
+          { value: 'unsure', label: 'Not sure yet' },
+        ],
+        // Shown under the range on the price screen. There is nothing to measure, so no steps.
+        help: 'That covers the pod, delivery, a base and a power hookup. Some yards and setups cost more. Your exact price comes in your quote.',
+        steps: [],
+      };
+
     case 'zip':
       return {
         title: "What's the ZIP code where the pod is going?",

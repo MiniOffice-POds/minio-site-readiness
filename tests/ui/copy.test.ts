@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { REP_LIST_TITLE, headline, noteText, reasonText, toCheckText } from '../../src/assessment/ui/copy';
+import { REP_LIST_TITLE, headline, noteText, rangeLine, reasonText, toCheckText } from '../../src/assessment/ui/copy';
+import { PRICE_RANGES } from '../../src/assessment/core/price-range';
 import { recommend } from '../../src/assessment/core/rules';
 import { QUESTION_ORDER } from '../../src/assessment/core/questions';
 import type { PlannerSnapshot, Recommendation } from '../../src/assessment/core/types';
@@ -44,5 +45,17 @@ describe('reasons and notes', () => {
     for (const code of ['softGround', 'twelveHalfBathOnly', 'kitUnloading', 'clearance'] as const) {
       expect(noteText(code).length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('rangeLine and the budget check', () => {
+  it('writes the range with dollar signs and thousands separators', () => {
+    const { low, high } = PRICE_RANGES.sixteen;
+    const fmt = (n: number) => '$' + n.toLocaleString('en-US');
+    expect(rangeLine('sixteen')).toBe(`Most Sixteen projects land between ${fmt(low)} and ${fmt(high)}, delivered and hooked up.`);
+    expect(rangeLine('twelve')).toContain('$37,000 and $51,000');
+  });
+  it('the rep line for budget', () => {
+    expect(toCheckText('budget')).toBe('Talk through budget and options, e.g. a smaller pod');
   });
 });

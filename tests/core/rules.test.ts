@@ -62,6 +62,16 @@ describe('recommend', () => {
   it('branches that can be trimmed do not escalate', () => {
     expect(recommend(snapshot, { truckAccess: 'no', overhead: 'branches' }).method).toBe('shedMule');
   });
+  it('a stretch or over-budget answer adds the budget check, first in the list', () => {
+    expect(recommend(snapshot, { budget: 'stretch' }).toCheck).toEqual(['budget']);
+    expect(recommend(snapshot, { budget: 'over' }).toCheck).toContain('budget');
+    expect(recommend(snapshot, { budget: 'over', bathroom: 'unsure' }).toCheck).toEqual(['budget', 'bathroom']);
+  });
+  it('a yes or a "not sure yet" budget answer does not add the budget check', () => {
+    expect(recommend(snapshot, { budget: 'yes' }).toCheck).not.toContain('budget');
+    expect(recommend(snapshot, { budget: 'unsure' }).toCheck).not.toContain('budget');
+    expect(recommend(snapshot, { budget: 'unsure' }).toCheck).toEqual([]);
+  });
   it('unsure on hidden questions is ignored', () => {
     expect(recommend(snapshot, { truckAccess: 'yes', pathWidth: 'unsure' }).toCheck).toEqual([]);
   });

@@ -5,6 +5,8 @@ import './question-view.css';
 import type { ModelId, QuestionId } from '../core/types';
 import { lookupLocation } from '../core/location';
 import { QUESTION_GROUP } from '../core/questions';
+import { MODELS } from '../core/data';
+import { rangeLine } from './copy';
 import { drawing, panelDrawing } from './drawings';
 import { PANEL_EXPLAINER, questionCopy } from './questions-copy';
 
@@ -103,6 +105,23 @@ function specLink(kind: 'base' | 'power', q: QuestionView): HTMLElement {
   return p;
 }
 
+/** The price range card above the budget options (spec 5.1): the range and what it covers. */
+function rangeCard(q: QuestionView, included: string): HTMLElement {
+  const card = h('div', 'mo-q__range');
+  card.append(h('p', 'mo-q__range-line', rangeLine(q.model)), h('p', 'mo-q__range-note', included));
+  return card;
+}
+
+/** After "It's more than I planned" on a bigger pod: the Twelve's range and the way to switch. */
+function smallerPodOffer(el: HTMLElement): HTMLElement {
+  const offer = h('div', 'mo-q__range mo-q__range--offer');
+  offer.append(
+    h('p', 'mo-q__range-line', rangeLine('twelve')),
+    button(`Switch to the ${MODELS.twelve.name}`, 'mo-q__btn', () => emit(el, 'minio:switch-model', 'twelve')),
+  );
+  return offer;
+}
+
 export function renderQuestion(el: HTMLElement, q: QuestionView): void {
   const copy = questionCopy(q.id, q.model);
   el.className = 'mo-q';
@@ -110,7 +129,7 @@ export function renderQuestion(el: HTMLElement, q: QuestionView): void {
   const progress = h('p', 'mo-q__progress', `${QUESTION_GROUP[q.id]} · Question ${q.index + 1} of ${q.total}`);
 
   const art = h('div', 'mo-q__art');
-  art.innerHTML = drawing(q.id, q.model); // constant SVG from drawings.ts, never user input
+  if (q.id !== 'budget') art.innerHTML = drawing(q.id, q.model); // constant SVG from drawings.ts, never user input
 
   const title = h('h2', 'mo-q__title', copy.title);
   title.id = TITLE_ID;
@@ -145,7 +164,13 @@ export function renderQuestion(el: HTMLElement, q: QuestionView): void {
     if (q.value === 'unsure') details.open = true;
   }
 
-  el.replaceChildren(progress, art, title, controls);
+  if (q.id === 'budget') {
+    // The price screen: the range card replaces the drawing and the how-to-measure help.
+    el.replaceChildren(progress, title, rangeCard(q, copy.help), controls);
+    if (q.value === 'over' && q.model !== 'twelve') el.append(smallerPodOffer(el));
+  } else {
+    el.replaceChildren(progress, art, title, controls);
+  }
   // Once a question has an answer (including "I'm not sure", which stays here with the help open),
   // Next moves on. The ZIP question has its own Next.
   if (q.id !== 'zip' && q.value !== undefined) {
@@ -153,7 +178,7 @@ export function renderQuestion(el: HTMLElement, q: QuestionView): void {
     row.append(button('Next', 'mo-q__btn mo-q__btn--primary', () => emit(el, 'minio:next')));
     el.append(row);
   }
-  el.append(details);
+  if (q.id !== 'budget') el.append(details);
 
   if (q.canGoBack) {
     el.append(button('Back', 'mo-q__back', () => emit(el, 'minio:back')));

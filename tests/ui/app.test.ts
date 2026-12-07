@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createApp } from '../../src/assessment/ui/app';
 import { questionCopy } from '../../src/assessment/ui/questions-copy';
-import { headline, toCheckText } from '../../src/assessment/ui/copy';
+import { headline, rangeLine, toCheckText } from '../../src/assessment/ui/copy';
 import { recommend } from '../../src/assessment/core/rules';
 import type { Answers, ModelId, PlannerSnapshot, QuestionId } from '../../src/assessment/core/types';
 
@@ -10,7 +10,7 @@ const snapshot: PlannerSnapshot = {
   model: 'sixteen', rotation: 0, yardW: 40, yardD: 30, podX: 20, podY: 15, podUse: 'office', objects: [],
 };
 const REC_ID = 'recAAAAAAAAAAAAAA';
-const STORAGE_KEY = 'minio-assessment-v3';
+const STORAGE_KEY = 'minio-assessment-v4';
 
 function fakeStorage(): Storage {
   const map = new Map<string, string>();
@@ -58,8 +58,9 @@ function choose(root: HTMLElement, id: QuestionId, value: string, model: ModelId
   button(root, label).click();
 }
 
-/** Skips the ZIP and answers the bathroom question, so the next question is the truck one. */
+/** Answers the budget question, skips the ZIP and answers the bathroom question, so the next question is the truck one. */
 function toTruck(root: HTMLElement): void {
+  choose(root, 'budget', 'yes');
   button(root, 'Skip for now').click();
   choose(root, 'bathroom', 'none');
 }
@@ -89,12 +90,40 @@ const body = (fetchFn: ReturnType<typeof vi.fn>, call = 0) =>
 beforeEach(() => { document.body.replaceChildren(); });
 
 describe('createApp', () => {
-  it('start shows the starting card and the ZIP question', () => {
+  it('start shows the starting card and the budget question', () => {
     const { root, app } = setup();
     app.start(snapshot);
     expect(text(root.querySelector('.mo-card')!)).toContain(headline(recommend(snapshot, {})));
-    expect(text(root.querySelector('.mo-q')!)).toContain("What's the ZIP code where the pod is going?");
+    expect(text(root.querySelector('.mo-q')!)).toContain('Does this fit your budget?');
     expect(text(root)).toContain('Question 1 of');
+  });
+
+  it('"more than I planned" on a Sixteen stays to show the Twelve, and Switch moves on to a Twelve card', () => {
+    const { root, app, storage } = setup();
+    app.start(snapshot);
+    choose(root, 'budget', 'over');
+    expect(qTitle(root)).toBe(questionCopy('budget', 'sixteen').title);
+    expect(text(root)).toContain(rangeLine('twelve'));
+    button(root.querySelector<HTMLElement>('.mo-q')!, 'Switch to the Twelve').click();
+    expect(text(root.querySelector('.mo-card')!)).toContain('The Twelve');
+    expect(text(root.querySelector('.mo-q')!)).toContain(rangeLine('twelve'));
+    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers.budget).toBe('over');
+    button(root, 'Next').click();
+    expect(qTitle(root)).toBe(questionCopy('zip', 'twelve').title);
+  });
+
+  it('every other budget answer moves straight on, and only stretch and over reach the rep list', () => {
+    for (const [value, listed] of [['yes', false], ['stretch', true], ['unsure', false]] as const) {
+      const { root, app } = setup();
+      app.start(snapshot);
+      choose(root, 'budget', value);
+      expect(qTitle(root), value).toBe(questionCopy('zip', 'sixteen').title);
+      expect(text(root.querySelector('.mo-card')!).includes(toCheckText('budget')), value).toBe(listed);
+    }
+    const { root, app } = setup();
+    app.start({ ...snapshot, model: 'twelve' });
+    choose(root, 'budget', 'over', 'twelve');
+    expect(qTitle(root)).toBe(questionCopy('zip', 'twelve').title);
   });
 
   it('moves focus to the new question title', () => {
@@ -106,9 +135,11 @@ describe('createApp', () => {
   it('answering advances to the next visible question and updates the card', () => {
     const { root, app } = setup();
     app.start(snapshot);
+    choose(root, 'budget', 'yes');
+    expect(text(root.querySelector('.mo-q')!)).toContain("What's the ZIP code where the pod is going?");
     button(root, 'Skip for now').click();
     expect(text(root.querySelector('.mo-q')!)).toContain('Will the pod have a bathroom?');
-    expect(text(root.querySelector('.mo-q__progress')!)).toBe('Your pod · Question 2 of 10');
+    expect(text(root.querySelector('.mo-q__progress')!)).toBe('Your pod · Question 3 of 11');
     choose(root, 'bathroom', 'none');
     expect(text(root.querySelector('.mo-q')!)).toContain('Can a truck drive right up to the spot?');
     choose(root, 'truckAccess', 'no');
@@ -132,6 +163,7 @@ describe('createApp', () => {
   it('Back on a later question returns to the previous one', () => {
     const { root, app } = setup();
     app.start(snapshot);
+    choose(root, 'budget', 'yes');
     button(root, 'Skip for now').click();
     button(root, 'Back').click();
     expect(text(root.querySelector('.mo-q')!)).toContain("What's the ZIP code");
@@ -314,7 +346,7 @@ describe('createApp', () => {
     const card = text(second.root.querySelector('.mo-card')!);
     expect(card).toContain('The Twelve');
     expect(card).toContain('truck + shed mule');
-    expect(text(second.root.querySelector('.mo-q')!)).toContain("What's the ZIP code");
+    expect(text(second.root.querySelector('.mo-q')!)).toContain('Does this fit your budget?');
     const stored = JSON.parse(second.storage.getItem(STORAGE_KEY)!);
     expect(stored.answers.truckAccess).toBe('no');
     expect(stored.modelOverride).toBeUndefined();
@@ -328,7 +360,7 @@ describe('createApp', () => {
     const errors: string[] = [];
     const onError = (e: ErrorEvent) => { e.preventDefault(); errors.push(e.message); };
     window.addEventListener('error', onError);
-    button(root, 'Skip for now').click();
+    choose(root, 'budget', 'yes');
     window.removeEventListener('error', onError);
     expect(errors.some((m) => m.includes('quota exceeded'))).toBe(true);
   });
@@ -392,6 +424,7 @@ describe('createApp', () => {
     await flush();
     const sent = body(fetchFn);
     expect(sent.readable.answers).toBe([
+      `${questionCopy('budget', 'sixteen').title}: Yes`,
       `${questionCopy('bathroom', 'sixteen').title}: No bathroom`,
       `${questionCopy('truckAccess', 'sixteen').title}: I'm not sure`,
     ].join('\n'));
@@ -523,6 +556,7 @@ describe('createApp', () => {
   it('Review Focus 3: switching model while on removable lands on a visible question', () => {
     const { root, app } = setup();
     app.start({ ...snapshot, model: 'twelve' });
+    choose(root, 'budget', 'yes', 'twelve');
     button(root, 'Skip for now').click();
     choose(root, 'bathroom', 'none', 'twelve');
     choose(root, 'truckAccess', 'no', 'twelve');
@@ -553,6 +587,7 @@ describe('createApp', () => {
   it('switching model from the end panel clears the turn answer and asks the earliest cleared question', () => {
     const { root, app, storage } = setup();
     app.start({ ...snapshot, model: 'twelve' });
+    choose(root, 'budget', 'yes', 'twelve');
     button(root, 'Skip for now').click();
     choose(root, 'bathroom', 'shower', 'twelve');
     choose(root, 'truckAccess', 'no', 'twelve');
@@ -581,12 +616,13 @@ describe('createApp', () => {
   it('switching model before any model-relative answer exists stays on the current question', () => {
     const { root, app, storage } = setup();
     app.start({ ...snapshot, model: 'twelve' });
+    choose(root, 'budget', 'yes', 'twelve');
     button(root, 'Skip for now').click();
     choose(root, 'bathroom', 'shower', 'twelve');
     expect(qTitle(root)).toBe(questionCopy('truckAccess', 'twelve').title);
     cardButton(root, 'Switch to the Sixteen').click();
     expect(qTitle(root)).toBe(questionCopy('truckAccess', 'sixteen').title);
-    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers).toEqual({ bathroom: 'shower' });
+    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers).toEqual({ budget: 'yes', bathroom: 'shower' });
   });
 
   it('start() with a model of different clearances clears path width and overhead; the same model keeps them', () => {

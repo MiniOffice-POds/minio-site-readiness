@@ -10,15 +10,17 @@ describe('question copy', () => {
     for (const id of ALL) {
       const c = questionCopy(id, 'sixteen');
       expect(c.title.length).toBeGreaterThan(0);
-      expect(c.steps.length).toBeGreaterThan(0);
-      if (id !== 'zip') expect(c.options.at(-1)).toEqual({ value: 'unsure', label: "I'm not sure" });
+      if (id !== 'budget') expect(c.steps.length).toBeGreaterThan(0);
+      if (id === 'budget') expect(c.options.at(-1)).toEqual({ value: 'unsure', label: 'Not sure yet' });
+      else if (id !== 'zip') expect(c.options.at(-1)).toEqual({ value: 'unsure', label: "I'm not sure" });
     }
   });
 
   it('keeps each steps list to 2-4 steps (zip has one), each starting with a verb-like word and ending in a full stop', () => {
     for (const id of ALL) {
       const { steps } = questionCopy(id, 'sixteen');
-      if (id === 'zip') expect(steps.length).toBe(1);
+      if (id === 'budget') expect(steps).toEqual([]); // nothing to measure
+      else if (id === 'zip') expect(steps.length).toBe(1);
       else {
         expect(steps.length).toBeGreaterThanOrEqual(2);
         expect(steps.length).toBeLessThanOrEqual(4);
@@ -29,6 +31,7 @@ describe('question copy', () => {
 
   it('option values match the Answers types', () => {
     const values = (id: QuestionId) => questionCopy(id, 'sixteen').options.map((o) => o.value);
+    expect(values('budget')).toEqual(['yes', 'stretch', 'over', 'unsure']);
     expect(values('pathGround')).toEqual(['solid', 'soft', 'shortSteps', 'steep', 'unsure']);
     expect(values('turn')).toEqual(['none', 'roomy', 'tight', 'unsure']);
     expect(values('removable')).toEqual(['fence', 'other', 'no', 'unsure']);

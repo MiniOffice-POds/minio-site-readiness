@@ -8,6 +8,7 @@ export interface PlannerSnapshot {
 }
 export type Band = 'lt25' | '25to50' | '50to100' | 'gt100' | 'unsure';
 export interface Answers {
+  budget?: 'yes' | 'stretch' | 'over' | 'unsure';
   zip?: string;
   truckAccess?: 'yes' | 'no' | 'unsure';
   pathWidth?: 'wide' | 'narrow' | 'unsure';

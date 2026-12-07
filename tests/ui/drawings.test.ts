@@ -1,8 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { drawing, panelDrawing } from '../../src/assessment/ui/drawings';
 import { questionCopy } from '../../src/assessment/ui/questions-copy';
-import { QUESTION_ORDER } from '../../src/assessment/core/questions';
+import { QUESTION_ORDER as ALL_QUESTIONS } from '../../src/assessment/core/questions';
 import { MULE_TURN_FT } from '../../src/assessment/core/data';
+
+// The budget screen shows a price range, not a drawing.
+const QUESTION_ORDER = ALL_QUESTIONS.filter((id) => id !== 'budget');
 
 describe('drawings', () => {
   it('every question has a drawing whose callouts match its steps', () => {
@@ -39,6 +42,8 @@ describe('drawings', () => {
       expect(questionCopy('turn', model).options.find((o) => o.value === 'roomy')!.label).toContain(ft);
     }
   });
+
+  it('the budget question has no drawing', () => expect(() => drawing('budget', 'sixteen')).toThrow(/budget/));
 
   it('panel drawing exists', () => expect(panelDrawing()).toContain('role="img"'));
 

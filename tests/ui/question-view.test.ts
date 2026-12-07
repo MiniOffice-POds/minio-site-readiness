@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { renderQuestion } from '../../src/assessment/ui/question-view';
 import { PANEL_EXPLAINER, questionCopy } from '../../src/assessment/ui/questions-copy';
+import { rangeLine } from '../../src/assessment/ui/copy';
 import { drawing, panelDrawing } from '../../src/assessment/ui/drawings';
 import { QUESTION_ORDER } from '../../src/assessment/core/questions';
 import type { ModelId, QuestionId } from '../../src/assessment/core/types';
@@ -196,6 +197,56 @@ describe('renderQuestion', () => {
   });
 });
 
+describe('budget question', () => {
+  const budget = (over: Partial<View> = {}) => render({ id: 'budget', ...over });
+
+  it('shows the range for the placed model above the options, and what it covers', () => {
+    const el = budget({ model: 'sixteen' });
+    expect(text(el)).toContain(rangeLine('sixteen'));
+    expect(text(el)).toContain('Most Sixteen projects land between $44,000 and $58,000, delivered and hooked up.');
+    expect(text(el)).toContain(questionCopy('budget', 'sixteen').help);
+    const range = el.querySelector('.mo-q__range')!;
+    const options = el.querySelector('.mo-q__options')!;
+    expect(range.compareDocumentPosition(options) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(el.querySelector('svg')).toBeNull();
+    expect(el.querySelector('details')).toBeNull();
+  });
+
+  it('offers the four answers and dispatches minio:answer', () => {
+    const el = budget();
+    const events = listen(el, 'minio:answer');
+    for (const label of ['Yes', "It's a stretch", "It's more than I planned", 'Not sure yet']) button(el, label);
+    button(el, "It's a stretch").click();
+    button(el, 'Not sure yet').click();
+    expect(events).toEqual([{ id: 'budget', value: 'stretch' }, { id: 'budget', value: 'unsure' }]);
+  });
+
+  it('shows the range for each model', () => {
+    expect(text(budget({ model: 'twelve' }))).toContain(rangeLine('twelve'));
+    expect(text(budget({ model: 'station' }))).toContain(rangeLine('station'));
+  });
+
+  for (const model of ['sixteen', 'station'] as const) {
+    it(`over on the ${model} shows the Twelve's range and a switch that dispatches minio:switch-model`, () => {
+      const el = budget({ model, value: 'over' });
+      expect(text(el)).toContain(rangeLine('twelve'));
+      const events = listen(el, 'minio:switch-model');
+      button(el, 'Switch to the Twelve').click();
+      expect(events).toEqual(['twelve']);
+    });
+  }
+
+  it('shows no switch on the Twelve, or for any other answer', () => {
+    const twelve = budget({ model: 'twelve', value: 'over' });
+    expect(Array.from(twelve.querySelectorAll('button')).some((b) => b.textContent?.startsWith('Switch to'))).toBe(false);
+    for (const value of ['yes', 'stretch', 'unsure']) {
+      const el = budget({ model: 'sixteen', value });
+      expect(text(el), value).not.toContain(rangeLine('twelve'));
+      expect(Array.from(el.querySelectorAll('button')).some((b) => b.textContent?.startsWith('Switch to')), value).toBe(false);
+    }
+  });
+});
+
 describe('copy and drawings', () => {
   const models: ModelId[] = ['twelve', 'sixteen', 'station'];
 
@@ -206,11 +257,12 @@ describe('copy and drawings', () => {
         expect(c.title.length, id).toBeGreaterThan(0);
         expect(c.help.length, id).toBeGreaterThan(0);
         if (id !== 'zip') {
-          expect(c.options.map((o) => o.label), id).toContain("I'm not sure");
+          expect(c.options.map((o) => o.label), id).toContain(id === 'budget' ? 'Not sure yet' : "I'm not sure");
           expect(c.options.length, id).toBeGreaterThanOrEqual(2);
           expect(c.options.length, id).toBeLessThanOrEqual(5);
         }
       }
+      if (id === 'budget') continue; // the price screen has a range card, not a drawing
       const svg = drawing(id, 'sixteen');
       expect(svg.startsWith('<svg'), id).toBe(true);
       expect(svg, id).toContain('role="img"');
