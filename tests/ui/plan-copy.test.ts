@@ -71,6 +71,9 @@ describe('planSteps', () => {
     expect(base('existing').link).toBeNull();
     expect(base('raised').lines).toEqual(['The ground is too steep for a gravel pad, so the pod needs a raised base. We\'ll price it with you in person.']);
     expect(base('raised').link).toBeNull();
+    // Draft for Fred (spec 11 item 4): neutral, no cost and no claim about what the pod sits on.
+    expect(base('ground').lines).toEqual(["Your pod can go right on the ground there. We'll confirm the details with you."]);
+    expect(base('ground').link).toBeNull();
   });
   it('bathroom adds the water step, verbatim', () => {
     const water = planSteps(rec({ bathroom: 'half' }), null).find(s => s.id === 'water')!;

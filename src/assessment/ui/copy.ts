@@ -52,6 +52,7 @@ const BASE_PILL: Record<BaseKind, string> = {
   gravel: 'gravel pad',
   existing: 'your existing base',
   raised: 'raised base, priced in person',
+  ground: 'right on the ground',
 };
 
 export function pillText(rec: Recommendation): { delivery: string; base: string } {
@@ -80,6 +81,8 @@ export function reasonText(code: ReasonCode): string {
       return 'you already have a base where the pod will go';
     case 'steepGround':
       return 'the ground at your spot is too steep for a gravel pad';
+    case 'surfaceGround':
+      return 'your spot is flat grass or dirt';
   }
 }
 
@@ -98,6 +101,7 @@ export function toCheckText(code: ToCheckCode): string {
     case 'kitAccess': return 'Whether there is a way in wide enough for a kit';
     case 'existingBase': return 'What base is already where the pod will go';
     case 'groundFlat': return 'Whether the ground at the spot is flat enough';
+    case 'surface': return 'What the flat ground at the spot is (grass, dirt or something else)';
     case 'whoUses': return 'Who will use the pod most';
     case 'when': return 'When the client wants the pod in place';
     case 'otherQuote': return 'Has another quote';
@@ -190,6 +194,7 @@ const BASE_CHANGE: Record<BaseKind, string> = {
   gravel: 'a gravel pad',
   existing: 'your existing base',
   raised: 'a raised base',
+  ground: 'the ground',
 };
 
 // Used when a change goes back to the starting option and so has no reason code.

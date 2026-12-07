@@ -316,6 +316,23 @@ export function questionCopy(id: QuestionId, model: ModelId): QuestionCopy {
         specLink: 'base',
       };
 
+    case 'surface':
+      return {
+        title: 'What is the flat ground at the spot?',
+        options: [
+          { value: 'grass', label: 'Grass' },
+          { value: 'dirt', label: 'Dirt' },
+          { value: 'other', label: 'Something else, like sand or rock' },
+          NOT_SURE,
+        ],
+        help: 'Look at what covers the ground where the pod goes. Grass or bare dirt is fine. If it is something else, like sand, rock or pavers, pick that, and we will go over it with you.',
+        steps: [
+          'Go to the spot where the pod will go.',
+          'Look at what covers the ground there.',
+          'Pick the closest match.',
+        ],
+      };
+
     case 'panelDistance':
       return {
         title: "How far is the house's electrical panel from the spot?",

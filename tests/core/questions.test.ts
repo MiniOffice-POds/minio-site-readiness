@@ -2,13 +2,14 @@ import { describe, it, expect } from 'vitest';
 import { QUESTION_ORDER, QUESTION_GROUP, visibleQuestions, isMuleRuledOut, isCraneRuledOut } from '../../src/assessment/core/questions';
 
 describe('visibleQuestions', () => {
-  it('order', () => expect(QUESTION_ORDER).toEqual(['budget','whoUses','when','otherQuote','mustGetRight','zip','inside','truckAccess','pathWidth','turn','removable','overhead','pathGround','powerLines','streetDistance','kitAccess','existingBase','groundFlat','panelDistance','panelRoute']));
+  it('order', () => expect(QUESTION_ORDER).toEqual(['budget','whoUses','when','otherQuote','mustGetRight','zip','inside','truckAccess','pathWidth','turn','removable','overhead','pathGround','powerLines','streetDistance','kitAccess','existingBase','groundFlat','surface','panelDistance','panelRoute']));
   it('groups', () => {
     expect(QUESTION_GROUP.budget).toBe('Your price range');
     for (const id of ['whoUses', 'when', 'otherQuote', 'mustGetRight'] as const) expect(QUESTION_GROUP[id]).toBe('About you');
     expect(QUESTION_GROUP.inside).toBe('Your pod');
     expect(QUESTION_GROUP.turn).toBe('Getting it there');
     expect(QUESTION_GROUP.groundFlat).toBe('The spot');
+    expect(QUESTION_GROUP.surface).toBe('The spot');
     expect(QUESTION_GROUP.panelRoute).toBe('Power');
   });
   it('starting list', () => {
@@ -88,5 +89,21 @@ describe('ruled out', () => {
     expect(isCraneRuledOut({ truckAccess: 'no', pathWidth: 'narrow', powerLines: 'yes' })).toBe(true);
     expect(isCraneRuledOut({ truckAccess: 'no', pathWidth: 'narrow', streetDistance: 'over150' })).toBe(true);
     expect(isCraneRuledOut({ truckAccess: 'no', pathWidth: 'narrow', streetDistance: '100to150' })).toBe(false);
+  });
+});
+
+describe('surface question', () => {
+  it('is asked only on flat ground with no existing base, right after groundFlat', () => {
+    const ids = visibleQuestions({ existingBase: 'none', groundFlat: 'flat' });
+    expect(ids).toContain('surface');
+    expect(ids.indexOf('surface')).toBe(ids.indexOf('groundFlat') + 1);
+  });
+  it('is not asked when the ground is steep, not sure, or not answered yet', () => {
+    expect(visibleQuestions({ existingBase: 'none', groundFlat: 'steep' })).not.toContain('surface');
+    expect(visibleQuestions({ existingBase: 'none', groundFlat: 'unsure' })).not.toContain('surface');
+    expect(visibleQuestions({ existingBase: 'none' })).not.toContain('surface');
+  });
+  it('is not asked when there is a base already', () => {
+    expect(visibleQuestions({ existingBase: 'slab', groundFlat: 'flat' })).not.toContain('surface');
   });
 });

@@ -51,10 +51,16 @@ function baseFor(answers: Answers): { base: BaseKind; baseReason: ReasonCode | n
     case 'gravel': return { base: 'existing', baseReason: 'existingBase', code: 'baseGravel' };
     case 'deck': return { base: 'existing', baseReason: 'existingBase', code: 'baseDeck' };
     default:
-      // groundFlat is only asked (and so only counts) when there is no existing base.
-      return answers.existingBase === 'none' && answers.groundFlat === 'steep'
-        ? { base: 'raised', baseReason: 'steepGround', code: null }
-        : { base: 'gravel', baseReason: null, code: null };
+      // groundFlat is only asked (and so only counts) when there is no existing base, and
+      // surface only when that ground is also flat.
+      if (answers.existingBase === 'none' && answers.groundFlat === 'steep') {
+        return { base: 'raised', baseReason: 'steepGround', code: null };
+      }
+      if (answers.existingBase === 'none' && answers.groundFlat === 'flat'
+        && (answers.surface === 'grass' || answers.surface === 'dirt')) {
+        return { base: 'ground', baseReason: 'surfaceGround', code: null };
+      }
+      return { base: 'gravel', baseReason: null, code: null };
   }
 }
 

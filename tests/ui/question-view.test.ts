@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { renderQuestion } from '../../src/assessment/ui/question-view';
 import { PANEL_EXPLAINER, questionCopy } from '../../src/assessment/ui/questions-copy';
 import { rangeLine } from '../../src/assessment/ui/copy';
-import { drawing, panelDrawing } from '../../src/assessment/ui/drawings';
+import { NO_DRAWING, drawing, panelDrawing } from '../../src/assessment/ui/drawings';
 import { QUESTION_ORDER } from '../../src/assessment/core/questions';
 import type { ModelId, QuestionId } from '../../src/assessment/core/types';
 
@@ -266,6 +266,7 @@ describe('copy and drawings', () => {
         }
       }
       if (id === 'budget' || ABOUT_YOU.includes(id)) continue; // the price screen has a range card, not a drawing
+      if ((NO_DRAWING as readonly string[]).includes(id)) continue; // surface: drawn in Task 10
       const svg = drawing(id, 'sixteen');
       expect(svg.startsWith('<svg'), id).toBe(true);
       expect(svg, id).toContain('role="img"');

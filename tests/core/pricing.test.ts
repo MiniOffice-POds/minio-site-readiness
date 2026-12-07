@@ -99,6 +99,13 @@ describe('priceRecommendation', () => {
     expect(line(s, 'base')).toMatchObject({ low: 0, high: 0, reference: false });
   });
 
+  it('grass or dirt on flat ground is a zero base line, in any region', () => {
+    for (const l of [loc('98101'), null]) {
+      const s = priceRecommendation(rec({ base: 'ground' }), l, {});
+      expect(line(s, 'base')).toMatchObject({ low: 0, high: 0, reference: false });
+    }
+  });
+
   it('quoted shipping', () => {
     const s = priceRecommendation(rec(), loc('96813'), {});
     expect(line(s, 'shipping')).toBeUndefined();

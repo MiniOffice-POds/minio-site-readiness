@@ -49,6 +49,10 @@ function baseStep(rec: Recommendation, location: Location | null): PlanStep {
     case 'existing':
       lines.push("Your pod goes on your existing base. We'll confirm it's big enough and level.");
       break;
+    case 'ground':
+      // DRAFT for Fred (spec section 11 item 4): kept neutral until what the pod sits on is confirmed.
+      lines.push("Your pod can go right on the ground there. We'll confirm the details with you.");
+      break;
     case 'raised':
       lines.push("The ground is too steep for a gravel pad, so the pod needs a raised base. We'll price it with you in person.");
       break;

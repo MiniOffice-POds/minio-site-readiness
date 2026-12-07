@@ -27,6 +27,7 @@ export interface Answers {
   kitAccess?: 'yes' | 'no' | 'unsure';
   existingBase?: 'slab' | 'gravel' | 'deck' | 'none' | 'unsure';
   groundFlat?: 'flat' | 'steep' | 'unsure';
+  surface?: 'grass' | 'dirt' | 'other' | 'unsure';
   /** What the pod will have inside. A set of ticks: 'half' and 'shower' never both; 'none' and 'unsure' stand alone. */
   inside?: InsideItem[];
   panelDistance?: Band;
@@ -34,9 +35,9 @@ export interface Answers {
 }
 export type QuestionId = keyof Answers;
 export type Method = 'tiltTrailer' | 'shedMule' | 'crane' | 'kit' | 'talk';
-export type BaseKind = 'gravel' | 'existing' | 'raised';
+export type BaseKind = 'gravel' | 'existing' | 'raised' | 'ground';
 export type ReasonCode = 'truckNo' | 'pathNarrow' | 'pathTurn' | 'overheadLow' | 'pathSteep'
-  | 'powerLines' | 'tooFar' | 'noKitAccess' | 'existingBase' | 'steepGround';
+  | 'powerLines' | 'tooFar' | 'noKitAccess' | 'existingBase' | 'steepGround' | 'surfaceGround';
 export type ToCheckCode = QuestionId | 'timing' | 'baseSlab' | 'baseGravel' | 'baseDeck';
 export type NoteCode = 'softGround' | 'twelveHalfBathOnly' | 'kitUnloading' | 'clearance' | 'timing';
 export interface Recommendation {

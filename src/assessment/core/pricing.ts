@@ -146,6 +146,7 @@ export function priceRecommendation(rec: Recommendation, location: Location | nu
   // Base
   switch (rec.base) {
     case 'existing':
+    case 'ground':
       lines.push(fixed('base', 0));
       break;
     case 'gravel': {

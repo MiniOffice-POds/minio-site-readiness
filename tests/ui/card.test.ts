@@ -307,12 +307,12 @@ describe('copy', () => {
       expect(noteText(n).length).toBeGreaterThan(0);
     }
     for (const c of ['zip', 'truckAccess', 'pathWidth', 'turn', 'removable', 'overhead', 'pathGround', 'powerLines',
-      'streetDistance', 'kitAccess', 'existingBase', 'groundFlat', 'inside', 'panelDistance', 'panelRoute',
+      'streetDistance', 'kitAccess', 'existingBase', 'groundFlat', 'surface', 'inside', 'panelDistance', 'panelRoute',
       'baseSlab', 'baseGravel', 'baseDeck'] as const) {
       expect(toCheckText(c).length).toBeGreaterThan(0);
     }
     for (const c of ['truckNo', 'pathNarrow', 'pathTurn', 'overheadLow', 'pathSteep', 'powerLines', 'tooFar', 'noKitAccess',
-      'existingBase', 'steepGround'] as const) {
+      'existingBase', 'steepGround', 'surfaceGround'] as const) {
       expect(reasonText(c).length).toBeGreaterThan(0);
     }
   });

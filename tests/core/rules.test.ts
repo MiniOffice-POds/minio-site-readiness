@@ -99,6 +99,32 @@ describe('recommend', () => {
     expect(r.base).toBe('raised');
     expect(r.baseReason).toBe('steepGround');
   });
+  it('grass or dirt on flat ground needs no gravel pad', () => {
+    for (const surface of ['grass', 'dirt'] as const) {
+      const r = recommend(snapshot, { existingBase: 'none', groundFlat: 'flat', surface });
+      expect(r.base, surface).toBe('ground');
+      expect(r.baseReason, surface).toBe('surfaceGround');
+      expect(r.toCheck, surface).toEqual([]);
+    }
+  });
+  it('another surface or not sure keeps the gravel pad, and not sure goes on the rep list', () => {
+    const other = recommend(snapshot, { existingBase: 'none', groundFlat: 'flat', surface: 'other' });
+    expect(other.base).toBe('gravel');
+    expect(other.toCheck).toEqual([]);
+    const unsure = recommend(snapshot, { existingBase: 'none', groundFlat: 'flat', surface: 'unsure' });
+    expect(unsure.base).toBe('gravel');
+    expect(unsure.toCheck).toEqual(['surface']);
+  });
+  it('steep ground is raised whatever the surface says', () => {
+    for (const surface of ['grass', 'dirt', 'other', 'unsure'] as const) {
+      expect(recommend(snapshot, { existingBase: 'none', groundFlat: 'steep', surface }).base, surface).toBe('raised');
+    }
+  });
+  it('a stale surface answer is ignored when the ground is not flat or there is a base', () => {
+    expect(recommend(snapshot, { existingBase: 'none', groundFlat: 'unsure', surface: 'grass' }).base).toBe('gravel');
+    expect(recommend(snapshot, { existingBase: 'slab', groundFlat: 'flat', surface: 'grass' }).base).toBe('existing');
+    expect(recommend(snapshot, { existingBase: 'none', groundFlat: 'unsure', surface: 'unsure' }).toCheck).toEqual(['groundFlat']);
+  });
   it('steep ground is ignored when the base question says unsure', () => {
     expect(recommend(snapshot, { existingBase: 'unsure', groundFlat: 'steep' }).base).toBe('gravel');
   });

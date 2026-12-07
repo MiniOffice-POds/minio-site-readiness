@@ -2,7 +2,7 @@ import type { Answers, QuestionId } from './types';
 
 export const QUESTION_ORDER: QuestionId[] = [
   'budget', 'whoUses', 'when', 'otherQuote', 'mustGetRight', 'zip', 'inside', 'truckAccess', 'pathWidth', 'turn', 'removable', 'overhead', 'pathGround',
-  'powerLines', 'streetDistance', 'kitAccess', 'existingBase', 'groundFlat', 'panelDistance', 'panelRoute',
+  'powerLines', 'streetDistance', 'kitAccess', 'existingBase', 'groundFlat', 'surface', 'panelDistance', 'panelRoute',
 ];
 
 export type QuestionGroup = 'Your price range' | 'About you' | 'Your pod' | 'Getting it there' | 'The spot' | 'Power';
@@ -14,7 +14,7 @@ export const QUESTION_GROUP: Record<QuestionId, QuestionGroup> = {
   truckAccess: 'Getting it there', pathWidth: 'Getting it there', turn: 'Getting it there',
   removable: 'Getting it there', overhead: 'Getting it there', pathGround: 'Getting it there',
   powerLines: 'Getting it there', streetDistance: 'Getting it there', kitAccess: 'Getting it there',
-  existingBase: 'The spot', groundFlat: 'The spot',
+  existingBase: 'The spot', groundFlat: 'The spot', surface: 'The spot',
   panelDistance: 'Power', panelRoute: 'Power',
 };
 
@@ -55,6 +55,8 @@ function isVisible(id: QuestionId, answers: Answers): boolean {
       return isCraneRuledOut(answers);
     case 'groundFlat':
       return answers.existingBase === 'none';
+    case 'surface':
+      return answers.existingBase === 'none' && answers.groundFlat === 'flat';
     default:
       return true;
   }
