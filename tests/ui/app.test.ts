@@ -58,9 +58,18 @@ function choose(root: HTMLElement, id: QuestionId, value: string, model: ModelId
   button(root, label).click();
 }
 
-/** Answers the budget question, skips the ZIP and answers the bathroom question, so the next question is the truck one. */
+/** Answers the four About you questions, the last one by skipping it. */
+function aboutYou(root: HTMLElement, when = 'exploring'): void {
+  choose(root, 'whoUses', 'me');
+  choose(root, 'when', when);
+  choose(root, 'otherQuote', 'no');
+  button(root, 'Skip').click();
+}
+
+/** Answers the budget and About you questions, skips the ZIP and answers the bathroom question, so the next question is the truck one. */
 function toTruck(root: HTMLElement): void {
   choose(root, 'budget', 'yes');
+  aboutYou(root);
   button(root, 'Skip for now').click();
   choose(root, 'bathroom', 'none');
 }
@@ -109,7 +118,7 @@ describe('createApp', () => {
     expect(text(root.querySelector('.mo-q')!)).toContain(rangeLine('twelve'));
     expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers.budget).toBe('over');
     button(root, 'Next').click();
-    expect(qTitle(root)).toBe(questionCopy('zip', 'twelve').title);
+    expect(qTitle(root)).toBe(questionCopy('whoUses', 'twelve').title);
   });
 
   it('every other budget answer moves straight on, and only stretch and over reach the rep list', () => {
@@ -117,13 +126,13 @@ describe('createApp', () => {
       const { root, app } = setup();
       app.start(snapshot);
       choose(root, 'budget', value);
-      expect(qTitle(root), value).toBe(questionCopy('zip', 'sixteen').title);
+      expect(qTitle(root), value).toBe(questionCopy('whoUses', 'sixteen').title);
       expect(text(root.querySelector('.mo-card')!).includes(toCheckText('budget')), value).toBe(listed);
     }
     const { root, app } = setup();
     app.start({ ...snapshot, model: 'twelve' });
     choose(root, 'budget', 'over', 'twelve');
-    expect(qTitle(root)).toBe(questionCopy('zip', 'twelve').title);
+    expect(qTitle(root)).toBe(questionCopy('whoUses', 'twelve').title);
   });
 
   it('moves focus to the new question title', () => {
@@ -136,10 +145,13 @@ describe('createApp', () => {
     const { root, app } = setup();
     app.start(snapshot);
     choose(root, 'budget', 'yes');
+    expect(text(root.querySelector('.mo-q')!)).toContain('Who will use it most?');
+    expect(text(root.querySelector('.mo-q__progress')!)).toBe('About you · Question 2 of 15');
+    aboutYou(root);
     expect(text(root.querySelector('.mo-q')!)).toContain("What's the ZIP code where the pod is going?");
     button(root, 'Skip for now').click();
     expect(text(root.querySelector('.mo-q')!)).toContain('Will the pod have a bathroom?');
-    expect(text(root.querySelector('.mo-q__progress')!)).toBe('Your pod · Question 3 of 11');
+    expect(text(root.querySelector('.mo-q__progress')!)).toBe('Your pod · Question 7 of 15');
     choose(root, 'bathroom', 'none');
     expect(text(root.querySelector('.mo-q')!)).toContain('Can a truck drive right up to the spot?');
     choose(root, 'truckAccess', 'no');
@@ -164,6 +176,7 @@ describe('createApp', () => {
     const { root, app } = setup();
     app.start(snapshot);
     choose(root, 'budget', 'yes');
+    aboutYou(root);
     button(root, 'Skip for now').click();
     button(root, 'Back').click();
     expect(text(root.querySelector('.mo-q')!)).toContain("What's the ZIP code");
@@ -425,6 +438,9 @@ describe('createApp', () => {
     const sent = body(fetchFn);
     expect(sent.readable.answers).toBe([
       `${questionCopy('budget', 'sixteen').title}: Yes`,
+      `${questionCopy('whoUses', 'sixteen').title}: Just me`,
+      `${questionCopy('when', 'sixteen').title}: Just exploring`,
+      `${questionCopy('otherQuote', 'sixteen').title}: Not yet`,
       `${questionCopy('bathroom', 'sixteen').title}: No bathroom`,
       `${questionCopy('truckAccess', 'sixteen').title}: I'm not sure`,
     ].join('\n'));
@@ -557,6 +573,7 @@ describe('createApp', () => {
     const { root, app } = setup();
     app.start({ ...snapshot, model: 'twelve' });
     choose(root, 'budget', 'yes', 'twelve');
+    aboutYou(root);
     button(root, 'Skip for now').click();
     choose(root, 'bathroom', 'none', 'twelve');
     choose(root, 'truckAccess', 'no', 'twelve');
@@ -588,6 +605,7 @@ describe('createApp', () => {
     const { root, app, storage } = setup();
     app.start({ ...snapshot, model: 'twelve' });
     choose(root, 'budget', 'yes', 'twelve');
+    aboutYou(root);
     button(root, 'Skip for now').click();
     choose(root, 'bathroom', 'shower', 'twelve');
     choose(root, 'truckAccess', 'no', 'twelve');
@@ -617,12 +635,13 @@ describe('createApp', () => {
     const { root, app, storage } = setup();
     app.start({ ...snapshot, model: 'twelve' });
     choose(root, 'budget', 'yes', 'twelve');
+    aboutYou(root);
     button(root, 'Skip for now').click();
     choose(root, 'bathroom', 'shower', 'twelve');
     expect(qTitle(root)).toBe(questionCopy('truckAccess', 'twelve').title);
     cardButton(root, 'Switch to the Sixteen').click();
     expect(qTitle(root)).toBe(questionCopy('truckAccess', 'sixteen').title);
-    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers).toEqual({ budget: 'yes', bathroom: 'shower' });
+    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers).toEqual({ budget: 'yes', whoUses: 'me', when: 'exploring', otherQuote: 'no', mustGetRight: '', bathroom: 'shower' });
   });
 
   it('start() with a model of different clearances clears path width and overhead; the same model keeps them', () => {
@@ -689,4 +708,74 @@ describe('createApp', () => {
     expect(steps).toEqual(['Delivery', 'Base', 'Power']);
     expect(t).toContain('An electrician adds an outdoor outlet near the pod');
   });
+
+describe('About you in the app', () => {
+  function toFreeText(root: HTMLElement): void {
+    choose(root, 'budget', 'yes');
+    choose(root, 'whoUses', 'me');
+    choose(root, 'when', 'exploring');
+    choose(root, 'otherQuote', 'no');
+    expect(qTitle(root)).toBe(questionCopy('mustGetRight', 'sixteen').title);
+  }
+
+  it('keeps the typed text when the client goes back and forth', () => {
+    const { root, app, storage } = setup();
+    app.start(snapshot);
+    toFreeText(root);
+    root.querySelector('textarea')!.value = 'The door must face the garden';
+    button(root, 'Next').click();
+    expect(qTitle(root)).toBe(questionCopy('zip', 'sixteen').title);
+    button(root, 'Back').click();
+    expect(root.querySelector('textarea')!.value).toBe('The door must face the garden');
+    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers.mustGetRight).toBe('The door must face the garden');
+  });
+
+  it('Skip stores an empty string and moves on', () => {
+    const { root, app, storage } = setup();
+    app.start(snapshot);
+    toFreeText(root);
+    button(root, 'Skip').click();
+    expect(qTitle(root)).toBe(questionCopy('zip', 'sixteen').title);
+    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers.mustGetRight).toBe('');
+  });
+
+  it('a typed "unsure" moves on and adds nothing to the rep list', () => {
+    const { root, app } = setup();
+    app.start(snapshot);
+    toFreeText(root);
+    root.querySelector('textarea')!.value = 'unsure';
+    button(root, 'Next').click();
+    expect(qTitle(root)).toBe(questionCopy('zip', 'sixteen').title);
+    expect(text(root.querySelector('.mo-card')!)).not.toContain("We'll check these with you on the call");
+  });
+
+  it('"as soon as possible" puts the timing note and the rep line on the card', () => {
+    const { root, app } = setup();
+    app.start(snapshot);
+    choose(root, 'budget', 'yes');
+    choose(root, 'whoUses', 'me');
+    choose(root, 'when', 'asap');
+    const card = text(root.querySelector('.mo-card')!);
+    expect(card).toContain('Our build time is about');
+    expect(card).toContain('after we receive payment');
+    expect(card).toContain(toCheckText('timing'));
+  });
+
+  it('puts the text and the quote line in the rep list sent to Airtable, quoted', async () => {
+    const { root, app, fetchFn } = setup();
+    app.start(snapshot);
+    choose(root, 'budget', 'yes');
+    choose(root, 'whoUses', 'me');
+    choose(root, 'when', 'exploring');
+    choose(root, 'otherQuote', 'yes');
+    root.querySelector('textarea')!.value = 'Quiet at night';
+    button(root, 'Next').click();
+    cardButton(root, 'Design my pod').click();
+    fillLeadForm(root, 'a@b.co');
+    await flush();
+    const sent = body(fetchFn);
+    expect(sent.readable.toCheck).toContain('Has another quote');
+    expect(sent.readable.toCheck).toContain('One thing to get right: "Quiet at night"');
+  });
+});
 });

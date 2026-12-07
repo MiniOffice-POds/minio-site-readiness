@@ -9,6 +9,11 @@ export interface PlannerSnapshot {
 export type Band = 'lt25' | '25to50' | '50to100' | 'gt100' | 'unsure';
 export interface Answers {
   budget?: 'yes' | 'stretch' | 'over' | 'unsure';
+  whoUses?: 'me' | 'partner' | 'clients' | 'family' | 'unsure';
+  when?: 'asap' | '1to3' | '3to6' | 'later' | 'exploring';
+  otherQuote?: 'yes' | 'no';
+  /** Free text, at most 500 characters. Never read by the rules; '' means skipped. */
+  mustGetRight?: string;
   zip?: string;
   truckAccess?: 'yes' | 'no' | 'unsure';
   pathWidth?: 'wide' | 'narrow' | 'unsure';
@@ -30,8 +35,8 @@ export type Method = 'tiltTrailer' | 'shedMule' | 'crane' | 'kit' | 'talk';
 export type BaseKind = 'gravel' | 'existing' | 'raised';
 export type ReasonCode = 'truckNo' | 'pathNarrow' | 'pathTurn' | 'overheadLow' | 'pathSteep'
   | 'powerLines' | 'tooFar' | 'noKitAccess' | 'existingBase' | 'steepGround';
-export type ToCheckCode = QuestionId | 'baseSlab' | 'baseGravel' | 'baseDeck';
-export type NoteCode = 'softGround' | 'twelveHalfBathOnly' | 'kitUnloading' | 'clearance';
+export type ToCheckCode = QuestionId | 'timing' | 'baseSlab' | 'baseGravel' | 'baseDeck';
+export type NoteCode = 'softGround' | 'twelveHalfBathOnly' | 'kitUnloading' | 'clearance' | 'timing';
 export interface Recommendation {
   model: ModelId; method: Method; craneFrom: 3000 | 4000 | null; base: BaseKind;
   methodReason: ReasonCode | null; baseReason: ReasonCode | null;

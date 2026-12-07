@@ -247,6 +247,8 @@ describe('budget question', () => {
   });
 });
 
+const ABOUT_YOU: QuestionId[] = ['whoUses', 'when', 'otherQuote', 'mustGetRight'];
+
 describe('copy and drawings', () => {
   const models: ModelId[] = ['twelve', 'sixteen', 'station'];
 
@@ -255,14 +257,15 @@ describe('copy and drawings', () => {
       for (const model of models) {
         const c = questionCopy(id, model);
         expect(c.title.length, id).toBeGreaterThan(0);
-        expect(c.help.length, id).toBeGreaterThan(0);
-        if (id !== 'zip') {
-          expect(c.options.map((o) => o.label), id).toContain(id === 'budget' ? 'Not sure yet' : "I'm not sure");
+        if (!ABOUT_YOU.includes(id)) expect(c.help.length, id).toBeGreaterThan(0);
+        if (c.kind === 'text') continue;
+        if (id !== 'zip' && id !== 'when' && id !== 'otherQuote') {
+          expect(c.options.map((o) => o.label), id).toContain(id === 'budget' || id === 'whoUses' ? 'Not sure yet' : "I'm not sure");
           expect(c.options.length, id).toBeGreaterThanOrEqual(2);
           expect(c.options.length, id).toBeLessThanOrEqual(5);
         }
       }
-      if (id === 'budget') continue; // the price screen has a range card, not a drawing
+      if (id === 'budget' || ABOUT_YOU.includes(id)) continue; // the price screen has a range card, not a drawing
       const svg = drawing(id, 'sixteen');
       expect(svg.startsWith('<svg'), id).toBe(true);
       expect(svg, id).toContain('role="img"');
@@ -291,5 +294,83 @@ describe('copy and drawings', () => {
       const text = [c.title, c.help, ...c.options.map((o) => o.label)].join(' ').toLowerCase();
       expect(text, id).not.toMatch(/permit|hoa|setback/);
     }
+  });
+});
+
+describe('About you questions', () => {
+  it('uses the spec labels, one option per answer, with no drawing and no help section', () => {
+    const who = questionCopy('whoUses', 'sixteen');
+    expect(who.title).toBe('Who will use it most?');
+    expect(who.options.map((o) => o.label)).toEqual(
+      ['Just me', 'Me and a partner', 'Clients or visitors', 'Family or guests', 'Not sure yet']);
+    expect(questionCopy('when', 'sixteen').options.map((o) => o.value)).toEqual(['asap', '1to3', '3to6', 'later', 'exploring']);
+    expect(questionCopy('when', 'sixteen').options[0]!.label).toBe('As soon as possible');
+    expect(questionCopy('otherQuote', 'sixteen').options.map((o) => o.label)).toEqual(['Yes', 'Not yet']);
+    const el = render({ id: 'whoUses', index: 1 });
+    expect(el.querySelector('svg')).toBeNull();
+    expect(el.querySelector('details')).toBeNull();
+    expect(text(el.querySelector('.mo-q__progress')!)).toContain('About you');
+  });
+
+  it('a choice answer dispatches minio:answer', () => {
+    const el = render({ id: 'when' });
+    const events = listen(el, 'minio:answer');
+    button(el, 'As soon as possible').click();
+    expect(events).toEqual([{ id: 'when', value: 'asap' }]);
+  });
+
+  it('free text: a textarea of at most 500 characters, a Skip button and a Next button', () => {
+    expect(questionCopy('mustGetRight', 'sixteen').kind).toBe('text');
+    const el = render({ id: 'mustGetRight' });
+    const area = el.querySelector('textarea')!;
+    expect(area).not.toBeNull();
+    expect(area.maxLength).toBe(500);
+    expect(area.getAttribute('aria-labelledby')).toBe('mo-q-title');
+    expect(() => button(el, 'Skip')).not.toThrow();
+    expect(() => button(el, 'Next')).not.toThrow();
+  });
+
+  it('Next stores what was typed', () => {
+    const el = render({ id: 'mustGetRight' });
+    const answers = listen(el, 'minio:answer');
+    el.querySelector('textarea')!.value = 'The door must face the garden';
+    button(el, 'Next').click();
+    expect(answers).toEqual([{ id: 'mustGetRight', value: 'The door must face the garden' }]);
+  });
+
+  it('keeps what was typed when the question is shown again', () => {
+    const el = render({ id: 'mustGetRight', value: 'The door must face the garden' });
+    expect(el.querySelector('textarea')!.value).toBe('The door must face the garden');
+  });
+
+  it('Skip stores an empty answer, even over text that was typed', () => {
+    const el = render({ id: 'mustGetRight' });
+    const answers = listen(el, 'minio:answer');
+    el.querySelector('textarea')!.value = 'something';
+    button(el, 'Skip').click();
+    expect(answers).toEqual([{ id: 'mustGetRight', value: '' }]);
+  });
+
+  it('a typed "unsure" is stored like any other text', () => {
+    const el = render({ id: 'mustGetRight' });
+    const answers = listen(el, 'minio:answer');
+    el.querySelector('textarea')!.value = 'unsure';
+    button(el, 'Next').click();
+    expect(answers).toEqual([{ id: 'mustGetRight', value: 'unsure' }]);
+  });
+
+  it('never stores more than 500 characters', () => {
+    const el = render({ id: 'mustGetRight' });
+    const answers = listen(el, 'minio:answer') as { value: string }[];
+    el.querySelector('textarea')!.value = 'x'.repeat(600);
+    button(el, 'Next').click();
+    expect(answers[0]!.value).toHaveLength(500);
+  });
+
+  it('shows text as text, never as markup', () => {
+    const el = render({ id: 'mustGetRight', value: '<img src=x onerror=alert(1)><b>hi</b>' });
+    expect(el.querySelector('textarea')!.value).toBe('<img src=x onerror=alert(1)><b>hi</b>');
+    expect(el.querySelector('img')).toBeNull();
+    expect(el.querySelector('b')).toBeNull();
   });
 });

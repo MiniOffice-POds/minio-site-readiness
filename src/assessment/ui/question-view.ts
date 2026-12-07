@@ -7,7 +7,7 @@ import { lookupLocation } from '../core/location';
 import { QUESTION_GROUP } from '../core/questions';
 import { MODELS } from '../core/data';
 import { rangeLine } from './copy';
-import { drawing, panelDrawing } from './drawings';
+import { NO_DRAWING, drawing, panelDrawing } from './drawings';
 import { PANEL_EXPLAINER, questionCopy } from './questions-copy';
 
 export interface QuestionView {
@@ -82,6 +82,27 @@ function zipControls(el: HTMLElement, q: QuestionView): HTMLElement {
   return wrap;
 }
 
+const TEXT_MAX = 500;
+
+/** A free-text question (kind 'text'): Next stores what was typed, Skip stores ''. */
+function textControls(el: HTMLElement, q: QuestionView): HTMLElement {
+  const wrap = h('div', 'mo-q__text');
+  const area = h('textarea', 'mo-q__input mo-q__textarea');
+  area.value = q.value ?? '';
+  area.maxLength = TEXT_MAX;
+  area.rows = 4;
+  area.setAttribute('aria-labelledby', TITLE_ID);
+  area.placeholder = 'Optional';
+  const store = (value: string): void => emit(el, 'minio:answer', { id: q.id, value: value.slice(0, TEXT_MAX) });
+  const row = h('div', 'mo-q__row');
+  row.append(
+    button('Next', 'mo-q__btn mo-q__btn--primary', () => store(area.value)),
+    button('Skip', 'mo-q__btn', () => store('')),
+  );
+  wrap.append(area, row);
+  return wrap;
+}
+
 /** "What's an electrical panel?" with its drawing, inside the panel question's help (spec 5.1). */
 function panelExplainer(): HTMLElement {
   const wrap = h('div', 'mo-q__explainer');
@@ -129,7 +150,8 @@ export function renderQuestion(el: HTMLElement, q: QuestionView): void {
   const progress = h('p', 'mo-q__progress', `${QUESTION_GROUP[q.id]} · Question ${q.index + 1} of ${q.total}`);
 
   const art = h('div', 'mo-q__art');
-  if (q.id !== 'budget') art.innerHTML = drawing(q.id, q.model); // constant SVG from drawings.ts, never user input
+  const drawn = !(NO_DRAWING as readonly string[]).includes(q.id);
+  if (drawn) art.innerHTML = drawing(q.id, q.model); // constant SVG from drawings.ts, never user input
 
   const title = h('h2', 'mo-q__title', copy.title);
   title.id = TITLE_ID;
@@ -146,6 +168,10 @@ export function renderQuestion(el: HTMLElement, q: QuestionView): void {
   let controls: HTMLElement;
   if (q.id === 'zip') {
     controls = zipControls(el, q);
+  } else if (copy.kind === 'text') {
+    controls = textControls(el, q);
+  } else if (copy.kind === 'multi') {
+    throw new Error(`renderQuestion: "multi" questions are not built yet ("${q.id}")`);
   } else {
     controls = h('div', 'mo-q__options');
     controls.setAttribute('role', 'group');
@@ -168,17 +194,19 @@ export function renderQuestion(el: HTMLElement, q: QuestionView): void {
     // The price screen: the range card replaces the drawing and the how-to-measure help.
     el.replaceChildren(progress, title, rangeCard(q, copy.help), controls);
     if (q.value === 'over' && q.model !== 'twelve') el.append(smallerPodOffer(el));
+  } else if (!drawn) {
+    el.replaceChildren(progress, title, controls);
   } else {
     el.replaceChildren(progress, art, title, controls);
   }
   // Once a question has an answer (including "I'm not sure", which stays here with the help open),
   // Next moves on. The ZIP question has its own Next.
-  if (q.id !== 'zip' && q.value !== undefined) {
+  if (q.id !== 'zip' && copy.kind !== 'text' && q.value !== undefined) {
     const row = h('div', 'mo-q__row mo-q__next');
     row.append(button('Next', 'mo-q__btn mo-q__btn--primary', () => emit(el, 'minio:next')));
     el.append(row);
   }
-  if (q.id !== 'budget') el.append(details);
+  if (drawn) el.append(details);
 
   if (q.canGoBack) {
     el.append(button('Back', 'mo-q__back', () => emit(el, 'minio:back')));

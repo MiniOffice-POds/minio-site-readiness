@@ -70,9 +70,9 @@ function breakdown(cost: Extract<CostSummary, { mode: 'range' }>): HTMLElement {
   return details;
 }
 
-function noteItem(el: HTMLElement, code: Recommendation['notes'][number]): HTMLElement {
+function noteItem(el: HTMLElement, code: Recommendation['notes'][number], lead: LeadTime): HTMLElement {
   const li = h('li');
-  li.append(h('span', undefined, noteText(code)));
+  li.append(h('span', undefined, noteText(code, lead)));
   if (code === 'clearance') {
     li.append(' ', linkButton('Adjust in the yard planner', () => emit(el, 'minio:edit-yard')));
   }
@@ -125,7 +125,7 @@ export function renderCard(el: HTMLElement, view: CardView): void {
 
   if (rec.notes.length > 0) {
     const notes = h('ul', 'mo-card__notes');
-    for (const code of rec.notes) notes.append(noteItem(el, code));
+    for (const code of rec.notes) notes.append(noteItem(el, code, lead));
     body.append(notes);
   }
 

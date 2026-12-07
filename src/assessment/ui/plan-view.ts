@@ -102,6 +102,7 @@ export function renderPlan(el: HTMLElement, view: PlanView): void {
 
   const nodes: HTMLElement[] = [h('h2', 'mo-plan__title', headline(rec))];
   if (rec.notes.includes('twelveHalfBathOnly')) nodes.push(h('p', 'mo-plan__note', noteText('twelveHalfBathOnly')));
+  if (rec.notes.includes('timing')) nodes.push(h('p', 'mo-plan__note', noteText('timing', lead)));
 
   const steps = h('ol', 'mo-plan__steps');
   // list-style: none drops the list role in Safari.

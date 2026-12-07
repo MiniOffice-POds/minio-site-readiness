@@ -39,10 +39,20 @@ function answerLines(answers: Answers, rec: Recommendation): string[] {
     const value = answers[id];
     if (value === undefined) continue;
     const copy = questionCopy(id, rec.model);
-    const answer = id === 'zip' ? value : copy.options.find((o) => o.value === value)?.label;
+    const isText = id === 'zip' || copy.kind === 'text';
+    if (copy.kind === 'text' && value === '') continue; // skipped
+    const answer = isText ? value : copy.options.find((o) => o.value === value)?.label;
     if (answer === undefined) throw new Error(`No answer label for ${id} = ${value}`);
     lines.push(`${copy.title}: ${answer}`);
   }
+  return lines;
+}
+
+/** The rep list: the checks, then the client's own words when they typed some (spec 5.2). */
+function repLines(answers: Answers, rec: Recommendation): string[] {
+  const lines = rec.toCheck.map(toCheckText);
+  const typed = answers.mustGetRight?.trim();
+  if (typed) lines.push(`One thing to get right: "${typed}"`);
   return lines;
 }
 
@@ -56,7 +66,7 @@ export function buildReadable(view: PrintView): SubmissionPayload['readable'] {
   }
   return {
     answers: answerLines(answers, rec).join('\n'),
-    toCheck: rec.toCheck.map(toCheckText).join('\n'),
+    toCheck: repLines(answers, rec).join('\n'),
     costNotes: notes.join('\n'),
     method: pills.delivery,
     base: pills.base,
@@ -99,8 +109,9 @@ export function renderPrintSummary(el: HTMLElement, view: PrintView): void {
     nodes.push(h('p', PRICE_DISCLAIMER), list(cost.lines.map(lineText)), h('p', leadTimeText(lead)));
   }
   nodes.push(h('p', coverageText(location)));
-  if (rec.notes.length > 0) nodes.push(list(rec.notes.map(noteText)));
-  if (rec.toCheck.length > 0) nodes.push(h('h3', REP_LIST_TITLE), list(rec.toCheck.map(toCheckText)));
+  if (rec.notes.length > 0) nodes.push(list(rec.notes.map((code) => noteText(code, lead))));
+  const rep = repLines(answers, rec);
+  if (rep.length > 0) nodes.push(h('h3', REP_LIST_TITLE), list(rep));
   const lines = answerLines(answers, rec);
   if (lines.length > 0) nodes.push(h('h3', 'Your answers'), list(lines));
   el.replaceChildren(...nodes);

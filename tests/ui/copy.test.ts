@@ -48,6 +48,22 @@ describe('reasons and notes', () => {
   });
 });
 
+describe('the timing note and About you rep lines', () => {
+  it('writes the timing note with the lead time range, or one number', () => {
+    expect(noteText('timing', { minWeeks: 4, maxWeeks: 9 })).toBe(
+      "Our build time is about 4 to 9 weeks after we receive payment. We'll talk through timing on the call.");
+    expect(noteText('timing', { minWeeks: 6, maxWeeks: 6 })).toBe(
+      "Our build time is about 6 weeks after we receive payment. We'll talk through timing on the call.");
+  });
+  it('raises an error when the timing note has no lead time', () => {
+    expect(() => noteText('timing')).toThrow();
+  });
+  it('has the rep lines', () => {
+    expect(toCheckText('timing')).toBe('Timing: client wants it as soon as possible');
+    expect(toCheckText('otherQuote')).toBe('Has another quote');
+  });
+});
+
 describe('rangeLine and the budget check', () => {
   it('writes the range with dollar signs and thousands separators', () => {
     const { low, high } = PRICE_RANGES.sixteen;

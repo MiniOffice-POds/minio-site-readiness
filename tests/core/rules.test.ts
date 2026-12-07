@@ -208,3 +208,39 @@ describe('minClearance', () => {
     expect(minClearance(s)).toBeCloseTo(Math.SQRT2 * 2, 10);
   });
 });
+
+describe('About you answers', () => {
+  it('"as soon as possible" adds the timing check and the timing note', () => {
+    const r = recommend(snapshot, { when: 'asap' });
+    expect(r.toCheck).toEqual(['timing']);
+    expect(r.notes).toContain('timing');
+  });
+  it('the other timing answers add neither', () => {
+    for (const when of ['1to3', '3to6', 'later', 'exploring'] as const) {
+      const r = recommend(snapshot, { when });
+      expect(r.toCheck, when).toEqual([]);
+      expect(r.notes, when).not.toContain('timing');
+    }
+  });
+  it('another quote adds the otherQuote check; "not yet" does not', () => {
+    expect(recommend(snapshot, { otherQuote: 'yes' }).toCheck).toEqual(['otherQuote']);
+    expect(recommend(snapshot, { otherQuote: 'no' }).toCheck).toEqual([]);
+  });
+  it('"not sure yet" on who will use it adds nothing to check', () => {
+    expect(recommend(snapshot, { whoUses: 'unsure' }).toCheck).toEqual([]);
+  });
+  it('a typed "unsure" in the free text does not add a check', () => {
+    for (const mustGetRight of ['unsure', '']) {
+      expect(recommend(snapshot, { mustGetRight }).toCheck, mustGetRight).toEqual([]);
+    }
+  });
+  it('the free text never changes the method or the base', () => {
+    const plain = recommend(snapshot, { truckAccess: 'no', pathWidth: 'narrow', existingBase: 'slab' });
+    const typed = recommend(snapshot, {
+      truckAccess: 'no', pathWidth: 'narrow', existingBase: 'slab', mustGetRight: 'a crane, a raised base, no gravel',
+    });
+    expect(typed.method).toBe(plain.method);
+    expect(typed.base).toBe(plain.base);
+    expect(typed).toEqual(plain);
+  });
+});

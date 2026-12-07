@@ -11,6 +11,8 @@ export interface QuestionCopy {
   help: string;
   /** The numbered how-to-measure steps. Step n matches callout n in the drawing. */
   steps: string[];
+  /** 'choice' (default): one button per option. 'text': free text with Skip. 'multi': several options at once (Task 6). */
+  kind?: 'choice' | 'text' | 'multi';
   /** A contractor spec sheet linked from the how-to-measure section (spec 9). */
   specLink?: 'base' | 'power';
 }
@@ -50,6 +52,55 @@ export function questionCopy(id: QuestionId, model: ModelId): QuestionCopy {
         ],
         // Shown under the range on the price screen. There is nothing to measure, so no steps.
         help: 'That covers the pod, delivery, a base and a power hookup. Some yards and setups cost more. Your exact price comes in your quote.',
+        steps: [],
+      };
+
+    // The About you questions are about the client, not the spot: no how-to-measure help, so no steps.
+    case 'whoUses':
+      return {
+        title: 'Who will use it most?',
+        options: [
+          { value: 'me', label: 'Just me' },
+          { value: 'partner', label: 'Me and a partner' },
+          { value: 'clients', label: 'Clients or visitors' },
+          { value: 'family', label: 'Family or guests' },
+          { value: 'unsure', label: 'Not sure yet' },
+        ],
+        help: '',
+        steps: [],
+      };
+
+    case 'when':
+      return {
+        title: 'When would you like it in place?',
+        options: [
+          { value: 'asap', label: 'As soon as possible' },
+          { value: '1to3', label: 'In 1 to 3 months' },
+          { value: '3to6', label: 'In 3 to 6 months' },
+          { value: 'later', label: 'Later than that' },
+          { value: 'exploring', label: 'Just exploring' },
+        ],
+        help: '',
+        steps: [],
+      };
+
+    case 'otherQuote':
+      return {
+        title: 'Have you gotten a quote from another company?',
+        options: [
+          { value: 'yes', label: 'Yes' },
+          { value: 'no', label: 'Not yet' },
+        ],
+        help: '',
+        steps: [],
+      };
+
+    case 'mustGetRight':
+      return {
+        kind: 'text',
+        title: "What's the one thing we must get right?",
+        options: [],
+        help: '',
         steps: [],
       };
 

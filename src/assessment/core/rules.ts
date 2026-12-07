@@ -72,16 +72,25 @@ export function recommend(snapshot: PlannerSnapshot, answers: Answers, modelOver
   const hardSurface = answers.panelRoute === 'hard' || answers.panelRoute === 'both';
 
   // "Not sure yet" on the budget is not something to check; only a stretch or an over-budget answer is.
-  const toCheck: ToCheckCode[] = visible.filter((id) => (id === 'budget'
-    ? answers.budget === 'stretch' || answers.budget === 'over'
-    : answers[id] === 'unsure'));
+  // The About you answers have their own rep lines below. mustGetRight is free text, so it is never
+  // compared with 'unsure': a client can type that word.
+  const toCheck: ToCheckCode[] = visible.filter((id) => {
+    switch (id) {
+      case 'budget': return answers.budget === 'stretch' || answers.budget === 'over';
+      case 'whoUses': case 'when': case 'otherQuote': case 'mustGetRight': return false;
+      default: return answers[id] === 'unsure';
+    }
+  });
   if (code) toCheck.push(code);
+  if (answers.when === 'asap') toCheck.push('timing');
+  if (answers.otherQuote === 'yes') toCheck.push('otherQuote');
 
   const notes: NoteCode[] = [];
   if (visible.includes('pathGround') && answers.pathGround === 'soft') notes.push('softGround');
   if (model === 'twelve' && bathroom === 'shower') notes.push('twelveHalfBathOnly');
   if (method === 'kit') notes.push('kitUnloading');
   if (minClearance({ ...snapshot, model }) < 3) notes.push('clearance');
+  if (answers.when === 'asap') notes.push('timing');
 
   return {
     model, method, craneFrom, base, methodReason, baseReason, bathroom, door: 'standard',

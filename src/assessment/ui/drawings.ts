@@ -140,8 +140,11 @@ function room(x: number, y: number, w: number, h: number, doorX: number): string
 
 // ---- The drawings ----
 
-// The budget screen has no drawing: it shows the price range instead.
-const DRAWINGS: Record<Exclude<QuestionId, 'budget'>, (model: ModelId) => string> = {
+// The budget screen shows the price range, and the About you questions are about the client,
+// not the spot: none of them has a drawing.
+export const NO_DRAWING = ['budget', 'whoUses', 'when', 'otherQuote', 'mustGetRight'] as const;
+type Undrawn = typeof NO_DRAWING[number];
+const DRAWINGS: Record<Exclude<QuestionId, Undrawn>, (model: ModelId) => string> = {
   zip: () => svg('A house and the spot for the pod, with a pin on the spot and the ZIP code on its address marked',
     ground() + house(20, 104, 96, 56) + pod(150, 76, 48)
     + shape('M188 106C188 106 172 88 172 76a16 16 0 0 1 32 0c0 12-16 30-16 30z', RED, RED, 1)
@@ -303,8 +306,8 @@ const DRAWINGS: Record<Exclude<QuestionId, 'budget'>, (model: ModelId) => string
 };
 
 export function drawing(id: QuestionId, model: ModelId): string {
-  if (id === 'budget') throw new Error('drawing: the budget question has no drawing');
-  const draw = DRAWINGS[id];
+  if ((NO_DRAWING as readonly string[]).includes(id)) throw new Error(`drawing: the "${id}" question has no drawing`);
+  const draw = DRAWINGS[id as Exclude<QuestionId, Undrawn>];
   if (!draw) throw new Error(`drawing: no drawing for question "${id}"`);
   return draw(model);
 }

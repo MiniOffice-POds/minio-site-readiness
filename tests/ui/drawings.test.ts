@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { drawing, panelDrawing } from '../../src/assessment/ui/drawings';
+import { NO_DRAWING, drawing, panelDrawing } from '../../src/assessment/ui/drawings';
 import { questionCopy } from '../../src/assessment/ui/questions-copy';
 import { QUESTION_ORDER as ALL_QUESTIONS } from '../../src/assessment/core/questions';
 import { MULE_TURN_FT } from '../../src/assessment/core/data';
 
-// The budget screen shows a price range, not a drawing.
-const QUESTION_ORDER = ALL_QUESTIONS.filter((id) => id !== 'budget');
+// The budget screen shows a price range and the About you questions are about the client: no drawing.
+const QUESTION_ORDER = ALL_QUESTIONS.filter((id) => !(NO_DRAWING as readonly string[]).includes(id));
 
 describe('drawings', () => {
   it('every question has a drawing whose callouts match its steps', () => {
@@ -44,6 +44,11 @@ describe('drawings', () => {
   });
 
   it('the budget question has no drawing', () => expect(() => drawing('budget', 'sixteen')).toThrow(/budget/));
+  it('the About you questions have no drawing', () => {
+    for (const id of ['whoUses', 'when', 'otherQuote', 'mustGetRight'] as const) {
+      expect(() => drawing(id, 'sixteen'), id).toThrow(new RegExp(id));
+    }
+  });
 
   it('panel drawing exists', () => expect(panelDrawing()).toContain('role="img"'));
 

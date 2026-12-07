@@ -4,12 +4,19 @@ import { QUESTION_ORDER } from '../../src/assessment/core/questions';
 import type { QuestionId } from '../../src/assessment/core/types';
 
 const ALL: QuestionId[] = QUESTION_ORDER;
+// About you questions are about the client: no how-to-measure steps, and only whoUses has a "not sure" choice.
+const ABOUT_YOU: QuestionId[] = ['whoUses', 'when', 'otherQuote', 'mustGetRight'];
 
 describe('question copy', () => {
   it('every visible question has copy, steps and an "I\'m not sure" option (except zip)', () => {
     for (const id of ALL) {
       const c = questionCopy(id, 'sixteen');
       expect(c.title.length).toBeGreaterThan(0);
+      if (ABOUT_YOU.includes(id)) {
+        expect(c.steps, id).toEqual([]);
+        if (id === 'whoUses') expect(c.options.at(-1)).toEqual({ value: 'unsure', label: 'Not sure yet' });
+        continue;
+      }
       if (id !== 'budget') expect(c.steps.length).toBeGreaterThan(0);
       if (id === 'budget') expect(c.options.at(-1)).toEqual({ value: 'unsure', label: 'Not sure yet' });
       else if (id !== 'zip') expect(c.options.at(-1)).toEqual({ value: 'unsure', label: "I'm not sure" });
@@ -19,7 +26,7 @@ describe('question copy', () => {
   it('keeps each steps list to 2-4 steps (zip has one), each starting with a verb-like word and ending in a full stop', () => {
     for (const id of ALL) {
       const { steps } = questionCopy(id, 'sixteen');
-      if (id === 'budget') expect(steps).toEqual([]); // nothing to measure
+      if (id === 'budget' || ABOUT_YOU.includes(id)) expect(steps).toEqual([]); // nothing to measure
       else if (id === 'zip') expect(steps.length).toBe(1);
       else {
         expect(steps.length).toBeGreaterThanOrEqual(2);
@@ -32,6 +39,9 @@ describe('question copy', () => {
   it('option values match the Answers types', () => {
     const values = (id: QuestionId) => questionCopy(id, 'sixteen').options.map((o) => o.value);
     expect(values('budget')).toEqual(['yes', 'stretch', 'over', 'unsure']);
+    expect(values('whoUses')).toEqual(['me', 'partner', 'clients', 'family', 'unsure']);
+    expect(values('when')).toEqual(['asap', '1to3', '3to6', 'later', 'exploring']);
+    expect(values('otherQuote')).toEqual(['yes', 'no']);
     expect(values('pathGround')).toEqual(['solid', 'soft', 'shortSteps', 'steep', 'unsure']);
     expect(values('turn')).toEqual(['none', 'roomy', 'tight', 'unsure']);
     expect(values('removable')).toEqual(['fence', 'other', 'no', 'unsure']);

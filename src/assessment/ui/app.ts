@@ -5,7 +5,7 @@ import type { Cta, SubmissionPayload } from '../../server/airtable-fields';
 import { MODELS, MULE_TURN_FT } from '../core/data';
 import { lookupLocation } from '../core/location';
 import { leadTime, priceRecommendation } from '../core/pricing';
-import { QUESTION_ORDER, visibleQuestions } from '../core/questions';
+import { QUESTION_GROUP, QUESTION_ORDER, visibleQuestions } from '../core/questions';
 import { recommend } from '../core/rules';
 import type { Answers, ModelId, PlannerSnapshot, QuestionId } from '../core/types';
 import { renderCard } from './card';
@@ -161,7 +161,10 @@ export function createApp(root: HTMLElement, deps: AppDeps) {
     // "I'm not sure" stays on the question with the how-to-measure help open; Next moves on.
     // The budget question has no help to open: "Not sure yet" moves on. "More than I planned" stays,
     // to show the Twelve's range and "Switch to the Twelve" (spec 5.1), unless it is the Twelve.
-    const stays = id === 'budget' ? value === 'over' && compute(s).rec.model !== 'twelve' : value === 'unsure';
+    // The About you questions have no help to open, so they always move on. That includes the free
+    // text, where a typed "unsure" is just text.
+    const stays = id === 'budget' ? value === 'over' && compute(s).rec.model !== 'twelve'
+      : QUESTION_GROUP[id] === 'About you' ? false : value === 'unsure';
     goTo(stays ? id : nextAfter(id));
   }
 

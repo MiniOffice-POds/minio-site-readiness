@@ -38,6 +38,7 @@
   border: 2px solid var(--mo-line); border-radius: 10px; font: inherit;
 }
 .mo-q__input[aria-invalid="true"] { border-color: var(--mo-red); }
+.mo-q__textarea { max-width: 100%; min-height: 96px; resize: vertical; }
 .mo-q__error { margin: 0 0 8px; color: #b3202f; font-size: 14px; }
 .mo-q__error:empty { display: none; }
 .mo-q__row { display: flex; flex-wrap: wrap; gap: 8px; }

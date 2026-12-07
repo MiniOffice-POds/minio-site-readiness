@@ -98,6 +98,11 @@ export function toCheckText(code: ToCheckCode): string {
     case 'kitAccess': return 'Whether there is a way in wide enough for a kit';
     case 'existingBase': return 'What base is already where the pod will go';
     case 'groundFlat': return 'Whether the ground at the spot is flat enough';
+    case 'whoUses': return 'Who will use the pod most';
+    case 'when': return 'When the client wants the pod in place';
+    case 'otherQuote': return 'Has another quote';
+    case 'mustGetRight': return 'The one thing to get right';
+    case 'timing': return 'Timing: client wants it as soon as possible';
     case 'bathroom': return 'Whether the pod will have a bathroom';
     case 'panelDistance': return 'How far the electrical panel is from the spot';
     case 'panelRoute': return 'What the wiring route from the panel to the spot crosses';
@@ -107,7 +112,8 @@ export function toCheckText(code: ToCheckCode): string {
   }
 }
 
-export function noteText(code: NoteCode): string {
+/** `lead` is needed for the 'timing' note only. */
+export function noteText(code: NoteCode, lead?: LeadTime): string {
   switch (code) {
     case 'softGround':
       return 'Soft ground can get marked by the delivery. Stop watering the area a week before.';
@@ -117,6 +123,11 @@ export function noteText(code: NoteCode): string {
       return "Unloading isn't included in shipping, so you or your contractor unload the kit. It also needs dry storage while it waits for assembly.";
     case 'clearance':
       return 'Leave about 3 ft clear around the pod for installation and service.';
+    case 'timing': {
+      if (lead === undefined) throw new Error("noteText: the 'timing' note needs the lead time");
+      const weeks = lead.minWeeks === lead.maxWeeks ? `${lead.minWeeks}` : `${lead.minWeeks} to ${lead.maxWeeks}`;
+      return `Our build time is about ${weeks} weeks after we receive payment. We'll talk through timing on the call.`;
+    }
   }
 }
 
