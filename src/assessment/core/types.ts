@@ -25,6 +25,8 @@ export interface Answers {
   powerLines?: 'no' | 'yes' | 'unsure';
   streetDistance?: 'upTo100' | '100to150' | 'over150' | 'unsure';
   kitAccess?: 'yes' | 'no' | 'unsure';
+  /** Optional free text at the end of "Getting it there", at most 500 characters. Never read by the rules; '' means skipped. */
+  accessNotes?: string;
   existingBase?: 'slab' | 'gravel' | 'deck' | 'none' | 'unsure';
   groundFlat?: 'flat' | 'steep' | 'unsure';
   surface?: 'grass' | 'dirt' | 'other' | 'unsure';

@@ -45,7 +45,7 @@ describe('drawings', () => {
 
   it('the budget question has no drawing', () => expect(() => drawing('budget', 'sixteen')).toThrow(/budget/));
   it('the About you questions have no drawing', () => {
-    for (const id of ['whoUses', 'when', 'otherQuote', 'mustGetRight'] as const) {
+    for (const id of ['whoUses', 'when', 'otherQuote', 'mustGetRight', 'accessNotes'] as const) {
       expect(() => drawing(id, 'sixteen'), id).toThrow(new RegExp(id));
     }
   });

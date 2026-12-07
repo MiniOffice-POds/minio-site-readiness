@@ -142,7 +142,7 @@ function room(x: number, y: number, w: number, h: number, doorX: number): string
 
 // The budget screen shows the price range, and the About you questions are about the client,
 // not the spot: none of them has a drawing. The surface question has none until Task 10 redraws the base visuals.
-export const NO_DRAWING = ['budget', 'whoUses', 'when', 'otherQuote', 'mustGetRight', 'surface'] as const;
+export const NO_DRAWING = ['budget', 'whoUses', 'when', 'otherQuote', 'mustGetRight', 'accessNotes', 'surface'] as const;
 type Undrawn = typeof NO_DRAWING[number];
 const DRAWINGS: Record<Exclude<QuestionId, Undrawn>, (model: ModelId) => string> = {
   zip: () => svg('A house and the spot for the pod, with a pin on the spot and the ZIP code on its address marked',

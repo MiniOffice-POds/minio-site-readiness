@@ -247,7 +247,7 @@ describe('budget question', () => {
   });
 });
 
-const ABOUT_YOU: QuestionId[] = ['whoUses', 'when', 'otherQuote', 'mustGetRight'];
+const ABOUT_YOU: QuestionId[] = ['whoUses', 'when', 'otherQuote', 'mustGetRight', 'accessNotes'];
 
 describe('copy and drawings', () => {
   const models: ModelId[] = ['twelve', 'sixteen', 'station'];

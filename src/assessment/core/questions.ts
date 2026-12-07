@@ -2,7 +2,7 @@ import type { Answers, QuestionId } from './types';
 
 export const QUESTION_ORDER: QuestionId[] = [
   'budget', 'whoUses', 'when', 'otherQuote', 'mustGetRight', 'zip', 'inside', 'truckAccess', 'pathWidth', 'turn', 'removable', 'overhead', 'pathGround',
-  'powerLines', 'streetDistance', 'kitAccess', 'existingBase', 'groundFlat', 'surface', 'panelDistance', 'panelRoute',
+  'powerLines', 'streetDistance', 'kitAccess', 'accessNotes', 'existingBase', 'groundFlat', 'surface', 'panelDistance', 'panelRoute',
 ];
 
 export type QuestionGroup = 'Your price range' | 'About you' | 'Your pod' | 'Getting it there' | 'The spot' | 'Power';
@@ -14,6 +14,7 @@ export const QUESTION_GROUP: Record<QuestionId, QuestionGroup> = {
   truckAccess: 'Getting it there', pathWidth: 'Getting it there', turn: 'Getting it there',
   removable: 'Getting it there', overhead: 'Getting it there', pathGround: 'Getting it there',
   powerLines: 'Getting it there', streetDistance: 'Getting it there', kitAccess: 'Getting it there',
+  accessNotes: 'Getting it there',
   existingBase: 'The spot', groundFlat: 'The spot', surface: 'The spot',
   panelDistance: 'Power', panelRoute: 'Power',
 };
@@ -44,6 +45,7 @@ function isVisible(id: QuestionId, answers: Answers): boolean {
     case 'turn':
     case 'overhead':
     case 'pathGround':
+    case 'accessNotes':
       return answers.truckAccess !== 'yes';
     case 'removable':
       return answers.truckAccess !== 'yes' && (answers.pathWidth === 'narrow' || answers.turn === 'tight');

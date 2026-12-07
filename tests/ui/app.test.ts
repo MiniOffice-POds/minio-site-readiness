@@ -158,12 +158,12 @@ describe('createApp', () => {
     app.start(snapshot);
     choose(root, 'budget', 'yes');
     expect(text(root.querySelector('.mo-q')!)).toContain('Who will use it most?');
-    expect(text(root.querySelector('.mo-q__progress')!)).toBe('About you · Question 2 of 15');
+    expect(text(root.querySelector('.mo-q__progress')!)).toBe('About you · Question 2 of 16');
     aboutYou(root);
     expect(text(root.querySelector('.mo-q')!)).toContain("What's the ZIP code where the pod is going?");
     button(root, 'Skip for now').click();
     expect(text(root.querySelector('.mo-q')!)).toContain('What will the pod have inside?');
-    expect(text(root.querySelector('.mo-q__progress')!)).toBe('Your pod · Question 7 of 15');
+    expect(text(root.querySelector('.mo-q__progress')!)).toBe('Your pod · Question 7 of 16');
     chooseInside(root, ['none']);
     expect(text(root.querySelector('.mo-q')!)).toContain('Can a truck drive right up to the spot?');
     choose(root, 'truckAccess', 'no');
@@ -662,6 +662,7 @@ describe('createApp', () => {
     choose(root, 'turn', 'roomy', 'twelve');
     choose(root, 'overhead', 'clear', 'twelve');
     choose(root, 'pathGround', 'solid', 'twelve');
+    button(root, 'Skip').click(); // the optional access notes
     choose(root, 'existingBase', 'slab', 'twelve');
     choose(root, 'panelDistance', 'lt25', 'twelve');
     choose(root, 'panelRoute', 'soft', 'twelve');

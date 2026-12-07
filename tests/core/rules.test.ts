@@ -261,6 +261,12 @@ describe('About you answers', () => {
       expect(recommend(snapshot, { mustGetRight }).toCheck, mustGetRight).toEqual([]);
     }
   });
+  it('access notes, typed or skipped, never add a check', () => {
+    for (const accessNotes of ['', '   ', 'unsure', 'Gate code 1234']) {
+      expect(recommend(snapshot, { truckAccess: 'no', accessNotes }).toCheck, accessNotes).toEqual([]);
+    }
+    expect(recommend(snapshot, { truckAccess: 'no' }).toCheck).toEqual([]);
+  });
   it('the free text never changes the method or the base', () => {
     const plain = recommend(snapshot, { truckAccess: 'no', pathWidth: 'narrow', existingBase: 'slab' });
     const typed = recommend(snapshot, {

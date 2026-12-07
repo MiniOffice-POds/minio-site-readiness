@@ -55,6 +55,9 @@ describe('the timing note and About you rep lines', () => {
     expect(noteText('timing', { minWeeks: 6, maxWeeks: 6 })).toBe(
       "Our build time is about 6 weeks after we receive payment. We'll talk through timing on the call.");
   });
+  it('a recommendation with the pod right on the ground does not mention a gravel pad', () => {
+    expect(headline(rec({ base: 'ground' }))).not.toMatch(/gravel/i);
+  });
   it('raises an error when the timing note has no lead time', () => {
     expect(() => noteText('timing')).toThrow();
   });

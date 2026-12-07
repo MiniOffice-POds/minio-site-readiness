@@ -104,6 +104,16 @@ export function questionCopy(id: QuestionId, model: ModelId): QuestionCopy {
         steps: [],
       };
 
+    // DRAFT for Fred (spec 6.3): one optional box at the end of "Getting it there"; the text goes to the rep.
+    case 'accessNotes':
+      return {
+        kind: 'text',
+        title: 'Anything else we should know?',
+        options: [],
+        help: 'Is there something about the way in that we should know? For example a narrow gate, a steep driveway or a tricky neighbor. You can skip this.',
+        steps: [],
+      };
+
     case 'zip':
       return {
         title: "What's the ZIP code where the pod is going?",
@@ -215,7 +225,8 @@ export function questionCopy(id: QuestionId, model: ModelId): QuestionCopy {
 
     case 'pathGround':
       return {
-        title: "What's the way in like underfoot?",
+        // DRAFT for Fred: reworded from "What's the way in like underfoot?" (spec 6.3)
+        title: "What's the ground like on the way in?",
         options: [
           { value: 'solid', label: `Solid, flat or a gentle slope (under about ${MULE_MAX_SLOPE_DEG}°)` },
           { value: 'soft', label: 'Soft ground, like a lawn' },
@@ -320,12 +331,13 @@ export function questionCopy(id: QuestionId, model: ModelId): QuestionCopy {
       return {
         title: 'What is the flat ground at the spot?',
         options: [
-          { value: 'grass', label: 'Grass' },
+          { value: 'grass', label: 'Grass or lawn' },
           { value: 'dirt', label: 'Dirt' },
           { value: 'other', label: 'Something else, like sand or rock' },
           NOT_SURE,
         ],
-        help: 'Look at what covers the ground where the pod goes. Grass or bare dirt is fine. If it is something else, like sand, rock or pavers, pick that, and we will go over it with you.',
+        // DRAFT for Fred: states no unconfirmed fact about what the pod can sit on.
+        help: 'Look at what covers the ground where the pod goes and pick the closest match. If it is something else, like sand, rock or pavers, pick that. Either way, we will confirm with you what the pod sits on.',
         steps: [
           'Go to the spot where the pod will go.',
           'Look at what covers the ground there.',

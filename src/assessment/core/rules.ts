@@ -86,11 +86,11 @@ export function recommend(snapshot: PlannerSnapshot, answers: Answers, modelOver
 
   // "Not sure yet" on the budget is not something to check; only a stretch or an over-budget answer is.
   // The About you answers have their own rep lines below. mustGetRight is free text, so it is never
-  // compared with 'unsure': a client can type that word.
+  // compared with 'unsure': a client can type that word. accessNotes is the same, and optional.
   const toCheck: ToCheckCode[] = visible.filter((id) => {
     switch (id) {
       case 'budget': return answers.budget === 'stretch' || answers.budget === 'over';
-      case 'whoUses': case 'when': case 'otherQuote': case 'mustGetRight': return false;
+      case 'whoUses': case 'when': case 'otherQuote': case 'mustGetRight': case 'accessNotes': return false;
       case 'inside': return inside.includes('unsure'); // an array is never === 'unsure'
       default: return answers[id] === 'unsure';
     }

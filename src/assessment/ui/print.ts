@@ -57,6 +57,8 @@ function repLines(answers: Answers, rec: Recommendation): string[] {
   const lines = rec.toCheck.map(toCheckText);
   const typed = answers.mustGetRight?.trim();
   if (typed) lines.push(`One thing to get right: "${typed}"`);
+  const access = answers.accessNotes?.trim();
+  if (access) lines.push(`Access note: "${access}"`);
   return lines;
 }
 

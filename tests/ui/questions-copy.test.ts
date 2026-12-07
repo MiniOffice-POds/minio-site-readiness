@@ -5,7 +5,7 @@ import type { QuestionId } from '../../src/assessment/core/types';
 
 const ALL: QuestionId[] = QUESTION_ORDER;
 // About you questions are about the client: no how-to-measure steps, and only whoUses has a "not sure" choice.
-const ABOUT_YOU: QuestionId[] = ['whoUses', 'when', 'otherQuote', 'mustGetRight'];
+const ABOUT_YOU: QuestionId[] = ['whoUses', 'when', 'otherQuote', 'mustGetRight', 'accessNotes']; // accessNotes: free text, nothing to measure
 
 describe('question copy', () => {
   it('every visible question has copy, steps and an "I\'m not sure" option (except zip)', () => {
@@ -36,6 +36,19 @@ describe('question copy', () => {
     }
   });
 
+  it('accessNotes is a free-text question', () => {
+    const c = questionCopy('accessNotes', 'sixteen');
+    expect(c.kind).toBe('text');
+    expect(c.options).toEqual([]);
+    expect(c.title).toBe('Anything else we should know?');
+  });
+
+  it('the surface question says "Grass or lawn" and states no unconfirmed fact', () => {
+    const c = questionCopy('surface', 'sixteen');
+    expect(c.options[0]).toEqual({ value: 'grass', label: 'Grass or lawn' });
+    expect(c.help).not.toMatch(/is fine/i);
+  });
+
   it('option values match the Answers types', () => {
     const values = (id: QuestionId) => questionCopy(id, 'sixteen').options.map((o) => o.value);
     expect(values('budget')).toEqual(['yes', 'stretch', 'over', 'unsure']);
@@ -52,7 +65,8 @@ describe('question copy', () => {
     expect(questionCopy('removable', 'sixteen').title).toBe('Could everything that makes it narrow or tight come down and go back up?');
     expect(questionCopy('panelRoute', 'sixteen').title).toBe("What's between the panel and the spot?");
     expect(questionCopy('turn', 'sixteen').title).toBe('Does the pod have to go around a tight corner on the way in?');
-    expect(questionCopy('pathGround', 'sixteen').title).toBe("What's the way in like underfoot?");
+    expect(questionCopy('pathGround', 'sixteen').title).toBe("What's the ground like on the way in?");
+    expect(questionCopy('pathGround', 'sixteen').title).not.toMatch(/underfoot/i);
     expect(questionCopy('pathGround', 'sixteen').options[0]!.label).toBe('Solid, flat or a gentle slope (under about 10°)');
     expect(questionCopy('pathGround', 'sixteen').options[2]!.label).toBe('A few short steps (under 1.5 ft)');
     expect(questionCopy('turn', 'twelve').options[1]!.label).toContain('20 ft');

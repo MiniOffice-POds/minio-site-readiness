@@ -206,6 +206,16 @@ describe('buildFields', () => {
     expect(String(f['Answers'])).toContain('A tight turn');
   });
 
+  it('puts a typed access note on the rep list, trimmed, and nothing for a blank one', () => {
+    const p = payload();
+    const toCheck = (accessNotes: string) => buildReadable({
+      rec: p.recommendation, cost: p.cost, lead: p.lead, location: p.location, answers: { truckAccess: 'no', accessNotes },
+    }).toCheck;
+    expect(toCheck('  Gate is 30 inches wide  ').split('\n')).toContain('Access note: "Gate is 30 inches wide"');
+    expect(toCheck('   ')).not.toContain('Access note');
+    expect(toCheck('')).not.toContain('Access note');
+  });
+
   it('leaves out Submission Date on update', () => {
     expect(buildFields(payload(), false)).not.toHaveProperty('Submission Date');
   });

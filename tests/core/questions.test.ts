@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { QUESTION_ORDER, QUESTION_GROUP, visibleQuestions, isMuleRuledOut, isCraneRuledOut } from '../../src/assessment/core/questions';
 
 describe('visibleQuestions', () => {
-  it('order', () => expect(QUESTION_ORDER).toEqual(['budget','whoUses','when','otherQuote','mustGetRight','zip','inside','truckAccess','pathWidth','turn','removable','overhead','pathGround','powerLines','streetDistance','kitAccess','existingBase','groundFlat','surface','panelDistance','panelRoute']));
+  it('order', () => expect(QUESTION_ORDER).toEqual(['budget','whoUses','when','otherQuote','mustGetRight','zip','inside','truckAccess','pathWidth','turn','removable','overhead','pathGround','powerLines','streetDistance','kitAccess','accessNotes','existingBase','groundFlat','surface','panelDistance','panelRoute']));
   it('groups', () => {
     expect(QUESTION_GROUP.budget).toBe('Your price range');
     for (const id of ['whoUses', 'when', 'otherQuote', 'mustGetRight'] as const) expect(QUESTION_GROUP[id]).toBe('About you');
@@ -13,8 +13,16 @@ describe('visibleQuestions', () => {
     expect(QUESTION_GROUP.panelRoute).toBe('Power');
   });
   it('starting list', () => {
-    expect(visibleQuestions({})).toEqual(['budget', 'whoUses', 'when', 'otherQuote', 'mustGetRight', 'zip', 'inside', 'truckAccess', 'pathWidth', 'turn', 'overhead', 'pathGround', 'existingBase', 'panelDistance', 'panelRoute']);
+    expect(visibleQuestions({})).toEqual(['budget', 'whoUses', 'when', 'otherQuote', 'mustGetRight', 'zip', 'inside', 'truckAccess', 'pathWidth', 'turn', 'overhead', 'pathGround', 'accessNotes', 'existingBase', 'panelDistance', 'panelRoute']);
     expect(visibleQuestions({})[0]).toBe('budget');
+  });
+  it('accessNotes is the last "Getting it there" question when the truck cannot reach, and hidden when it can', () => {
+    const last = (a: Parameters<typeof visibleQuestions>[0]) => visibleQuestions(a).filter((id) => QUESTION_GROUP[id] === 'Getting it there').at(-1);
+    expect(QUESTION_GROUP.accessNotes).toBe('Getting it there');
+    expect(last({ truckAccess: 'no' })).toBe('accessNotes');
+    expect(last({ truckAccess: 'unsure' })).toBe('accessNotes');
+    expect(last({ truckAccess: 'no', pathWidth: 'narrow', powerLines: 'yes' })).toBe('accessNotes');
+    expect(visibleQuestions({ truckAccess: 'yes' })).not.toContain('accessNotes');
   });
   it('truck access yes drops the path questions', () => {
     expect(visibleQuestions({ truckAccess: 'yes' })).toEqual(['budget', 'whoUses', 'when', 'otherQuote', 'mustGetRight', 'zip', 'inside', 'truckAccess', 'existingBase', 'panelDistance', 'panelRoute']);
@@ -50,7 +58,7 @@ describe('visibleQuestions', () => {
   });
   it('existing base none adds groundFlat, in order', () => {
     expect(visibleQuestions({ existingBase: 'none' })).toEqual(
-      ['budget', 'whoUses', 'when', 'otherQuote', 'mustGetRight', 'zip', 'inside', 'truckAccess', 'pathWidth', 'turn', 'overhead', 'pathGround', 'existingBase', 'groundFlat', 'panelDistance', 'panelRoute']);
+      ['budget', 'whoUses', 'when', 'otherQuote', 'mustGetRight', 'zip', 'inside', 'truckAccess', 'pathWidth', 'turn', 'overhead', 'pathGround', 'accessNotes', 'existingBase', 'groundFlat', 'panelDistance', 'panelRoute']);
   });
   it('panelRoute always shows; water distance and door are gone', () => {
     const v = visibleQuestions({});
