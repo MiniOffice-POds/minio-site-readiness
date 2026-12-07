@@ -146,7 +146,7 @@ describe('createApp', () => {
     fillLeadForm(root, 'sam@example.com');
     await flush();
     expect(fetchFn).toHaveBeenCalledTimes(1);
-    expect(fetchFn.mock.calls[0]![0]).toBe('/.netlify/functions/submit');
+    expect(fetchFn.mock.calls[0]![0]).toBe('/api/submit');
     const sent = body(fetchFn);
     expect(sent.recordId).toBeUndefined();
     expect(sent.contact.email).toBe('sam@example.com');

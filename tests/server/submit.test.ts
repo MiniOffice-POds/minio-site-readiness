@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { handler } from '../../netlify/functions/submit';
+import { handleSubmit } from '../../src/server/submit-handler';
 import { buildFields } from '../../src/server/airtable-fields';
 import type { SubmissionPayload } from '../../src/server/airtable-fields';
 import { priceRecommendation } from '../../src/assessment/core/pricing';
@@ -61,13 +61,15 @@ describe('submit handler', () => {
     else process.env.AIRTABLE_PAT = realPat;
   });
 
-  const post = (body: unknown) => handler({ httpMethod: 'POST', body: JSON.stringify(body) });
+  const call = (req: { method: string; body: string | null }) =>
+    handleSubmit(req, { AIRTABLE_PAT: process.env.AIRTABLE_PAT }, globalThis.fetch);
+  const post = (body: unknown) => call({ method: 'POST', body: JSON.stringify(body) });
 
   it('creates a record', async () => {
     fetchMock.mockResolvedValue(okResponse());
     const res = await post(payload());
-    expect(res.statusCode).toBe(200);
-    expect(JSON.parse(res.body)).toEqual({ id: REC_ID });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ id: REC_ID });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(TABLE_URL);
@@ -81,8 +83,8 @@ describe('submit handler', () => {
   it('updates an existing record', async () => {
     fetchMock.mockResolvedValue(okResponse());
     const res = await post(payload({ recordId: REC_ID, ctaHistory: ['design', 'talk'] }));
-    expect(res.statusCode).toBe(200);
-    expect(JSON.parse(res.body)).toEqual({ id: REC_ID });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ id: REC_ID });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(`${TABLE_URL}/${REC_ID}`);
@@ -94,51 +96,51 @@ describe('submit handler', () => {
 
   it('rejects a bad record id', async () => {
     const res = await post(payload({ recordId: 'rec123' }));
-    expect(res.statusCode).toBe(400);
+    expect(res.status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('rejects a missing email', async () => {
     const p = payload();
     const res = await post({ ...p, contact: { ...p.contact, email: '' } });
-    expect(res.statusCode).toBe(400);
+    expect(res.status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('rejects an invalid email', async () => {
     const p = payload();
     const res = await post({ ...p, contact: { ...p.contact, email: 'not-an-email' } });
-    expect(res.statusCode).toBe(400);
+    expect(res.status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('rejects invalid JSON', async () => {
-    const res = await handler({ httpMethod: 'POST', body: '{nope' });
-    expect(res.statusCode).toBe(400);
+    const res = await call({ method: 'POST', body: '{nope' });
+    expect(res.status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('rejects an empty body', async () => {
-    const res = await handler({ httpMethod: 'POST', body: null });
-    expect(res.statusCode).toBe(400);
+    const res = await call({ method: 'POST', body: null });
+    expect(res.status).toBe(400);
   });
 
   it('rejects a payload missing its plan data', async () => {
     const res = await post({ contact: { email: 'pat@example.com', firstName: '', phone: '' } });
-    expect(res.statusCode).toBe(400);
+    expect(res.status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('answers OPTIONS with 204 and other methods with 405', async () => {
-    expect((await handler({ httpMethod: 'OPTIONS', body: null })).statusCode).toBe(204);
-    expect((await handler({ httpMethod: 'GET', body: null })).statusCode).toBe(405);
+    expect((await call({ method: 'OPTIONS', body: null })).status).toBe(204);
+    expect((await call({ method: 'GET', body: null })).status).toBe(405);
   });
 
   it('returns 500 when the token is missing', async () => {
     delete process.env.AIRTABLE_PAT;
     const res = await post(payload());
-    expect(res.statusCode).toBe(500);
-    expect(JSON.parse(res.body).error).toBe('Server misconfiguration');
+    expect(res.status).toBe(500);
+    expect((res.body as { error: string }).error).toBe('Server misconfiguration');
   });
 
   it("returns Airtable's error message and status", async () => {
@@ -147,8 +149,8 @@ describe('submit handler', () => {
       json: async () => ({ error: { type: 'UNKNOWN_FIELD_NAME', message: 'Unknown field name: "ZIP"' } }),
     });
     const res = await post(payload());
-    expect(res.statusCode).toBe(422);
-    expect(JSON.parse(res.body).error).toContain('Unknown field name');
+    expect(res.status).toBe(422);
+    expect((res.body as { error: string }).error).toContain('Unknown field name');
   });
 
   it('returns a plain message when Airtable replies with something that is not JSON', async () => {
@@ -157,8 +159,8 @@ describe('submit handler', () => {
       json: async () => { throw new SyntaxError('Unexpected token < in JSON at position 0'); },
     });
     const res = await post(payload());
-    expect(res.statusCode).toBe(502);
-    expect(JSON.parse(res.body).error).toBe('Airtable returned an unexpected response (status 502)');
+    expect(res.status).toBe(502);
+    expect((res.body as { error: string }).error).toBe('Airtable returned an unexpected response (status 502)');
   });
 });
 

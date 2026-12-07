@@ -8,5 +8,5 @@
     "moduleResolution": "Bundler",
     "lib": ["ES2020", "DOM"]
   },
-  "include": ["src", "tests", "netlify/functions"]
+  "include": ["src", "tests", "api/submit.ts"]
 }

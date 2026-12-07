@@ -24,7 +24,7 @@ export interface AppDeps {
 
 // Bump the key whenever Answers or the visibility rules change: restore() throws on a hidden current question.
 const STORAGE_KEY = 'minio-assessment-v3';
-const SUBMIT_URL = '/.netlify/functions/submit';
+const SUBMIT_URL = '/api/submit';
 const CTA_URL = { design: 'https://minioffice.co/quote', talk: 'https://minioffice.co/lets-talk' } as const;
 
 type Step = QuestionId | 'end';

@@ -1,4 +1,4 @@
-// Shared by netlify/functions/submit.ts: turns one plan submission into the
+// Shared by submit-handler.ts: turns one plan submission into the
 // Airtable "Submissions" field values. Pure code, no network.
 import { MODELS } from '../assessment/core/data';
 import type {
