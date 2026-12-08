@@ -2,7 +2,9 @@
 
 For Fred. Grouped by who does it and when. Tick as you go. Items marked OPEN have no answer yet; nothing here is decided for you.
 
-Spec: `docs/superpowers/specs/2026-12-07-readiness-assessment-v4-design.md` (called "spec" below). Build: branch `readiness-v4`. At the last build check, `npm test` passed (502 tests) and `npm run build` was clean.
+Rule for everything below: pushing the branch and opening any PR (this repo or the Permit Guide's) needs Fred's OK first. Merging to a main branch deploys production, so only do that on purpose.
+
+Spec: `docs/superpowers/specs/2026-12-07-readiness-assessment-v4-design.md` (called "spec" below). Build: branch `readiness-v4`. At the last build check, `npm test` passed (522 tests) and `npm run build` was clean.
 
 ## 1. Fred reviews copy and decisions
 
@@ -16,6 +18,7 @@ Every new client-facing string is a draft until you read it.
 - [ ] Review the "Grass or lawn" base option, its pill, reason text and surface help line "Grass or bare dirt is fine" (`copy.ts`; spec 6.2). All "ground" copy is a draft.
 - [ ] Review the no-ZIP and out-of-coverage lines, reworded to drop any promise of "prices" because spec 6.4 shows none.
 - [ ] Review the label "In 1 to 3 months" and the "like the ones at an RV site" line against the power sheet.
+- [ ] OPEN, Fred copy decision: several "We'll check these with you on the call" items are written in the rep's voice but the client sees them on the card, the plan and the print view: "Timing: client wants it as soon as possible", "Has another quote" and "Talk through budget and options, e.g. a smaller pod" (`copy.ts`, around lines 99, 115 and 118). Either reword them so they read right to the client, or keep them only in the Airtable To Check list. Not decided.
 - [ ] Kit delivery line "a local crew builds it on the spot" is old copy. It clashes with the "never builds" rule. Decide whether to change it.
 - [ ] Look at the desktop sidebar once. The mismatch fix (spec 8.1) was closed by reasoning, not by reproducing the bug.
 - [ ] Look at the planner: the pool default 15 x 30 ft fills the full depth of the default 40 x 30 ft yard; check that you are fine with that.
@@ -53,17 +56,18 @@ Every new client-facing string is a draft until you read it.
 
 ### Zoho
 
-- [ ] Regenerate the Zoho refresh token with the added scope `ZohoCRM.send_mail.leads.CREATE`, keeping the scopes the Permit Guide token already has for leads and notes. Put the new token in `ZOHO_REFRESH_TOKEN`.
+- [ ] Check which scopes the current Zoho refresh token has. It needs `ZohoCRM.send_mail.leads.CREATE` plus whatever the Permit Guide uses for leads and notes. If any is missing, regenerate the token with the full set and put it in `ZOHO_REFRESH_TOKEN`.
 - [ ] Know the limits: 100 emails a day, and Zoho refuses the send if the lead has Email Opt Out. Both show up as a recorded Zoho error, with no special handling.
 
 ### Airtable
 
+- [ ] Know that on a re-save (an update), the contact details on the Airtable record are no longer overwritten, and Zoho uses the email stored on the record. The record id travels in links and the forwarded plan email, so this stops anyone holding it from changing whose record it is. A client who needs to change their email has to be helped by a rep, who changes it on the record.
 - [ ] Know that the Door column is now empty for v4 records. No new fields were added (spec 10). Nothing to change unless you want the column hidden.
 
 ### Permit Guide companion (separate repo)
 
 - [ ] Ship `docs/superpowers/plans/2026-12-07-readiness-v4-permit-guide.md` as a PR in `fedserrano96-ai/minio-quoting-tool`. It must be live before the prefill end-to-end check in section 3.
-- [ ] Your OK is needed to push the branch and open the PRs. Merging to the Permit Guide's main deploys production, so only do that on purpose.
+- [ ] Pushing this branch and opening the PR need your OK (see the rule at the top). Merging to the Permit Guide's main deploys production.
 
 ## 3. Verify on a Vercel preview
 
@@ -74,12 +78,13 @@ Every new client-facing string is a draft until you read it.
 - [ ] `api/submit.ts` compiles on Vercel.
 - [ ] A real browser submit reaches the function with the real body shape and saves to Airtable.
 - [ ] The preview did not ship internal material (`.vercelignore`: docs, tests, permitting-engine research).
+- [ ] `vercel.json` has `"outputDirectory": "."`, so the whole repo folder is the site root. Open `/node_modules/vitest/package.json`, `/src/` and `/vendor/` on the preview. None of them should be served. If any is, fix this before launch.
 
 ### Full run, desktop and 375 px
 
 - [ ] Run the whole assessment on the preview at desktop width, from the price range screen to "Get my quote".
 - [ ] Run it again at 375 px.
-- [ ] The run ends in the Permit Guide preview with prefill working: first name and email from the record, model, ZIP, extras, clearance, turns, power, distance (needs the companion PR from section 2).
+- [ ] Prefill check: first name and email from the record, model, ZIP, extras, clearance, turns, power, distance. The link goes to `PERMIT_GUIDE_URL`, which is hard-coded to production (`src/assessment/core/handoff.ts`, line 8). So the run does not end in a Permit Guide preview. This check needs either the Permit Guide changes live on production first, or `PERMIT_GUIDE_URL` temporarily pointed at the Permit Guide preview for the test. Which one is your call.
 - [ ] No price shows anywhere except the range screen: not in the card, plan, print view or email.
 - [ ] Browser check of drawings: label overlap in the base tiles, power cord and callout 1, kit callouts, overhead redraw at phone width.
 - [ ] Browser check of the planner at 375 px: the size bar against the "Yard settings" pill, resize dot overlap on small objects, objects placed in an L-shaped notch (a large pool on a short L can land in the notch).
@@ -100,8 +105,8 @@ Every new client-facing string is a draft until you read it.
 ## 4. Go live
 
 - [ ] Everything above is ticked, or consciously launched without (OPEN items stay open).
-- [ ] Decide on abuse protection before flipping to live. The submit endpoint has no login and CORS is `*`. In live mode anyone can make Zoho email an arbitrary address and use up the 100 a day cap. Consider an origin check or a rate limit first. OPEN: not built, not decided.
-- [ ] Also consider a look-alike domain check on the test-mode allow list (for example `evilminioffice.co`). It has no test today. Triage this before live.
+- [ ] Decide on abuse protection before flipping to live. The submit endpoint has no login and CORS is `*`. In live mode anyone can make Zoho email an arbitrary address and use up the 100 a day cap. Consider an origin check or a rate limit first. The server now limits the first name that goes into the email (letters, spaces, apostrophe, hyphen and period, 40 at most; anything else becomes "Hi there,"), so the endpoint can no longer carry a pasted sentence or link. It can still be made to email any address, so an origin check or rate limit is still OPEN before switching `ZOHO_MODE` to live.
+- [ ] Look-alike domains on the test-mode allow list (`evilminioffice.co`, `minioffice.co.evil.com`, `sub.minioffice.co`) are refused, and `A@MINIOFFICE.CO` is allowed. Tests cover it (`tests/server/zoho-config.test.ts`). No action.
 - [ ] Keep `ZOHO_MODE=test` until you decide. Nothing flips it for you.
 - [ ] When ready, set `ZOHO_MODE=live` and redeploy. Leads then go to Matt West (West) or Lindsay East (East) and the Test tag stops.
 - [ ] Merge `readiness-v4` to main only once the Vercel project is live. The branch deleted `netlify/functions/`, so Netlify can't serve submits after the merge.
