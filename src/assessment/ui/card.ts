@@ -1,17 +1,15 @@
-// The recommendation card at the top of screen 2 (spec 5.2, 5.3). Built with createElement and
-// textContent only, so no string is ever parsed as HTML.
+// The recommendation card at the top of screen 2 (spec 5.2, 5.3, 6.4, 6.5). It shows no price and no
+// buttons that leave the page: those live on Your plan. Built with createElement and textContent
+// only, so no string is ever parsed as HTML.
 import './card.css';
 import { MODELS } from '../core/data';
-import type { CostLine, CostSummary, ModelId, Recommendation, Location, LeadTime } from '../core/types';
+import type { ModelId, Recommendation, Location, LeadTime } from '../core/types';
 import {
-  PRICE_DISCLAIMER, REP_LIST_TITLE, coverageText, costLineText, headline, leadTimeText, modelName,
-  noteText, pillText, rangeText, sideItemText, toCheckText,
+  REP_LIST_TITLE, coverageText, headline, leadTimeText, modelName, noteText, pillText, toCheckText,
 } from './copy';
-import { ctaButtons } from './plan-view';
 
 export interface CardView {
   rec: Recommendation;
-  cost: CostSummary;
   lead: LeadTime;
   location: Location | null;
   change: { what: string; why: string } | null;
@@ -20,15 +18,6 @@ export interface CardView {
 }
 
 const BODY_ID = 'mo-card-body';
-
-const LINE_LABEL: Record<CostLine['id'], string> = {
-  shipping: 'Shipping',
-  install: 'Installation',
-  base: 'Base',
-  power: 'Power',
-  plumbing: 'Water and sewer',
-  ramps: 'Ramps for the steps',
-};
 
 function h<K extends keyof HTMLElementTagNameMap>(
   tag: K, className?: string, content?: string,
@@ -43,31 +32,11 @@ function emit(el: HTMLElement, type: string, detail?: unknown): void {
   el.dispatchEvent(new CustomEvent(type, { bubbles: true, detail }));
 }
 
-function actions(el: HTMLElement, className: string, rec: Recommendation): HTMLElement {
-  const wrap = h('div', className);
-  wrap.append(...ctaButtons(el, rec));
-  return wrap;
-}
-
 function linkButton(label: string, onClick: () => void): HTMLButtonElement {
   const b = h('button', 'mo-linkbtn', label);
   b.type = 'button';
   b.addEventListener('click', onClick);
   return b;
-}
-
-function breakdown(cost: Extract<CostSummary, { mode: 'range' }>): HTMLElement {
-  const details = h('details', 'mo-card__breakdown');
-  details.append(h('summary', undefined, 'See the breakdown'));
-  const list = h('ul');
-  for (const line of cost.lines) {
-    const li = h('li');
-    const amount = rangeText(line.low, line.high, line.andUp) + (line.reference ? ' (reference)' : '');
-    li.append(h('span', undefined, LINE_LABEL[line.id]), h('span', undefined, amount));
-    list.append(li);
-  }
-  details.append(list);
-  return details;
 }
 
 function noteItem(el: HTMLElement, code: Recommendation['notes'][number], lead: LeadTime): HTMLElement {
@@ -84,12 +53,11 @@ function noteItem(el: HTMLElement, code: Recommendation['notes'][number], lead: 
 }
 
 export function renderCard(el: HTMLElement, view: CardView): void {
-  const { rec, cost, lead, location, change, open } = view;
+  const { rec, lead, location, change, open } = view;
   el.className = 'mo-card';
   el.dataset.open = open ? 'true' : 'false';
 
   const pills = pillText(rec);
-  const costLine = costLineText(cost);
 
   // Full card
   const body = h('div', 'mo-card__body');
@@ -109,17 +77,7 @@ export function renderCard(el: HTMLElement, view: CardView): void {
   pillRow.append(h('span', 'mo-pill', `Delivery: ${pills.delivery}`), h('span', 'mo-pill', `Base: ${pills.base}`));
   body.append(pillRow);
 
-  body.append(h('p', 'mo-card__cost', costLine));
-  if (cost.mode === 'range') {
-    if (cost.side.length > 0) {
-      const side = h('ul', 'mo-card__side');
-      for (const item of cost.side) side.append(h('li', undefined, sideItemText(item)));
-      body.append(side);
-    }
-    body.append(h('p', 'mo-card__disclaimer', PRICE_DISCLAIMER));
-    body.append(breakdown(cost));
-    body.append(h('p', 'mo-card__lead', leadTimeText(lead)));
-  }
+  if (rec.method !== 'talk') body.append(h('p', 'mo-card__lead', leadTimeText(lead)));
 
   body.append(h('p', 'mo-card__coverage', coverageText(location)));
 
@@ -138,7 +96,6 @@ export function renderCard(el: HTMLElement, view: CardView): void {
     body.append(section);
   }
 
-  body.append(actions(el, 'mo-card__actions', rec));
 
   // Compact bar, shown instead of the card below 768 px (see card.css)
   const bar = h('div', 'mo-card__bar');
@@ -148,7 +105,6 @@ export function renderCard(el: HTMLElement, view: CardView): void {
   toggle.setAttribute('aria-controls', BODY_ID);
   toggle.append(
     h('span', 'mo-card__bar-model', `${modelName(rec.model)} · ${pills.delivery}`),
-    h('span', 'mo-card__bar-cost', costLine),
     h('span', 'mo-card__bar-more', open ? 'Hide details' : 'Show details'),
   );
   toggle.addEventListener('click', () => {
@@ -160,7 +116,7 @@ export function renderCard(el: HTMLElement, view: CardView): void {
     emit(el, 'minio:card-toggle', next);
   });
   if (changeText) bar.append(h('p', 'mo-card__bar-change', changeText));
-  bar.append(toggle, actions(el, 'mo-card__bar-actions', rec));
+  bar.append(toggle);
 
   el.replaceChildren(body, bar);
 }

@@ -3,13 +3,20 @@
 import { KIT_ACCESS_FT, MODELS } from '../core/data';
 import { PRICE_RANGES } from '../core/price-range';
 import type {
-  BaseKind, CostSummary, LeadTime, Location, Method, ModelId, NoteCode, ReasonCode, Recommendation,
+  BaseKind, LeadTime, Location, Method, ModelId, NoteCode, ReasonCode, Recommendation,
   SideItem, ToCheckCode,
 } from '../core/types';
 
-export const NO_ZIP_TEXT = 'Add your ZIP code to see delivery and local prices.';
-export const TALK_COST_TEXT = "We'll work this out with you";
-export const PRICE_DISCLAIMER = "Your pod's price comes from the configurator. This is what goes on top of it.";
+// DRAFT for Fred: reworded because Your plan and the card no longer show a price (spec 6.5)
+export const NO_ZIP_TEXT = 'Add your ZIP code to see what delivery looks like where you are.';
+
+// DRAFT for Fred: the photo request on Your plan (spec 6.6). How the files reach sales is open item 3,
+// so until it is answered the section says an advisor will reply with where to send them.
+export const PHOTO_TITLE = 'Got a minute?';
+export const PHOTO_REQUEST = 'Photos or a short video of the way in and the spot help us confirm your plan faster.';
+export const PHOTO_SEND_LABEL = "I'll send some";
+export const PHOTO_SKIP_LABEL = 'Skip';
+export const PHOTO_ADVISOR_LINE = 'A Mini·O advisor will reply with where to send them.';
 
 /** "The Sixteen". MODELS[model].name is the bare name ("Sixteen"). */
 export function modelName(model: ModelId): string {
@@ -148,15 +155,10 @@ export function rangeLine(model: ModelId): string {
   return `Most ${MODELS[model].name} projects land between ${formatMoney(low)} and ${formatMoney(high)}, delivered and hooked up.`;
 }
 
-/** "$X – $Y", one figure when low = high, "+" suffix for "and up". */
+/** "$X – $Y", one figure when low = high, "+" suffix for "and up". For the rep and Airtable only. */
 export function rangeText(low: number, high: number, andUp: boolean): string {
   const figures = low === high ? formatMoney(low) : `${formatMoney(low)} – ${formatMoney(high)}`;
   return andUp ? `${figures}+` : figures;
-}
-
-export function costLineText(s: CostSummary): string {
-  if (s.mode === 'talk') return TALK_COST_TEXT;
-  return `Delivery and site prep: ${rangeText(s.low, s.high, s.andUp)}`;
 }
 
 export function sideItemText(item: SideItem): string {
@@ -181,7 +183,8 @@ export function coverageText(location: Location | null): string {
   if (location === null) return NO_ZIP_TEXT;
   return location.inCoverage
     ? 'Mini·O arranges local contractors in your area.'
-    : "We don't arrange contractors in your area yet. These prices are a reference for your own contractor.";
+    // DRAFT for Fred: reworded because the plan no longer shows prices
+    : "We don't arrange contractors in your area yet. Your plan is a guide for your own contractor.";
 }
 
 const METHOD_CHANGE: Record<Method, string> = {

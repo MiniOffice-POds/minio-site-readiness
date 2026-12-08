@@ -1,12 +1,12 @@
 // The plan as plain text and as a print-only block (spec 7). The same strings feed the Airtable
-// "readable" fields, so what the client prints matches what sales sees. Built with createElement
-// and textContent only.
+// "readable" fields, so what the client prints matches what sales sees. The printed summary shows no
+// price (spec 6.5), but buildReadable still returns the cost notes: they are for the rep in Airtable
+// and are never shown to the client. Built with createElement and textContent only.
 import type { SubmissionPayload } from '../../server/airtable-fields';
 import { visibleQuestions } from '../core/questions';
 import type { Answers, CostLine, CostSummary, LeadTime, Location, Recommendation } from '../core/types';
 import {
-  PRICE_DISCLAIMER, REP_LIST_TITLE, coverageText, costLineText, headline, leadTimeText, noteText, pillText,
-  rangeText, sideItemText, toCheckText,
+  REP_LIST_TITLE, coverageText, headline, leadTimeText, noteText, pillText, rangeText, sideItemText, toCheckText,
 } from './copy';
 import { planSteps } from './plan-copy';
 import { questionCopy } from './questions-copy';
@@ -96,7 +96,7 @@ function list(items: string[]): HTMLUListElement {
 }
 
 export function renderPrintSummary(el: HTMLElement, view: PrintView): void {
-  const { rec, cost, lead, location, answers } = view;
+  const { rec, lead, location, answers } = view;
   const pills = pillText(rec);
   const nodes: HTMLElement[] = [
     h('h1', 'Your Mini·O plan'),
@@ -110,11 +110,8 @@ export function renderPrintSummary(el: HTMLElement, view: PrintView): void {
     li.append(list(step.lines));
     steps.append(li);
   }
-  nodes.push(steps, h('p', costLineText(cost)));
-  if (cost.mode === 'range') {
-    if (cost.side.length > 0) nodes.push(list(cost.side.map(sideItemText)));
-    nodes.push(h('p', PRICE_DISCLAIMER), list(cost.lines.map(lineText)), h('p', leadTimeText(lead)));
-  }
+  nodes.push(steps);
+  if (rec.method !== 'talk') nodes.push(h('p', leadTimeText(lead)));
   nodes.push(h('p', coverageText(location)));
   if (rec.notes.length > 0) nodes.push(list(rec.notes.map((code) => noteText(code, lead))));
   const rep = repLines(answers, rec);

@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { REP_LIST_TITLE, headline, noteText, rangeLine, reasonText, toCheckText } from '../../src/assessment/ui/copy';
+import {
+  NO_ZIP_TEXT, PHOTO_ADVISOR_LINE, PHOTO_REQUEST, PHOTO_SEND_LABEL, PHOTO_SKIP_LABEL, PHOTO_TITLE, REP_LIST_TITLE, coverageText, headline, noteText, rangeLine, reasonText, toCheckText,
+} from '../../src/assessment/ui/copy';
 import { PRICE_RANGES } from '../../src/assessment/core/price-range';
 import { recommend } from '../../src/assessment/core/rules';
 import { QUESTION_ORDER } from '../../src/assessment/core/questions';
@@ -76,5 +78,17 @@ describe('rangeLine and the budget check', () => {
   });
   it('the rep line for budget', () => {
     expect(toCheckText('budget')).toBe('Talk through budget and options, e.g. a smaller pod');
+  });
+});
+
+describe('client copy without a price', () => {
+  it('the photo section and coverage lines carry no price and no em dash', () => {
+    const all = [
+      PHOTO_TITLE, PHOTO_REQUEST, PHOTO_SEND_LABEL, PHOTO_SKIP_LABEL, PHOTO_ADVISOR_LINE, NO_ZIP_TEXT,
+      coverageText(null), coverageText({ inCoverage: false } as Parameters<typeof coverageText>[0]),
+    ].join(' ');
+    expect(all).not.toMatch(/\$\d/);
+    expect(all).not.toContain('—');
+    expect(all.toLowerCase()).not.toContain('price');
   });
 });

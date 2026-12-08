@@ -49,8 +49,11 @@ function button(root: HTMLElement, label: string): HTMLButtonElement {
   return b;
 }
 
-/** The card's buttons exist twice (full card and phone bar); the first is enough. */
+/** The card's buttons (Switch to, Adjust in the yard planner). */
 const cardButton = (root: HTMLElement, label: string) => button(root.querySelector<HTMLElement>('.mo-card')!, label);
+
+/** The call-to-action buttons live on Your plan only. */
+const planButton = (root: HTMLElement, label: string) => button(root.querySelector<HTMLElement>('.mo-plan')!, label);
 
 function choose(root: HTMLElement, id: QuestionId, value: string, model: ModelId = 'sixteen'): void {
   const label = questionCopy(id, model).options.find((o) => o.value === value)?.label;
@@ -94,6 +97,14 @@ function answerAll(root: HTMLElement): void {
   choose(root, 'existingBase', 'slab');
   choose(root, 'panelDistance', 'lt25');
   choose(root, 'panelRoute', 'soft');
+}
+
+/** Skips every question still open (the Next event moves on without an answer) until Your plan shows. */
+function skipToPlan(root: HTMLElement): void {
+  for (let i = 0; i < 40 && root.querySelector('.mo-plan') === null; i++) {
+    root.dispatchEvent(new CustomEvent('minio:next', { bubbles: true }));
+  }
+  if (root.querySelector('.mo-plan') === null) throw new Error('test setup: Your plan never showed');
 }
 
 const qTitle = (root: HTMLElement) => text(root.querySelector('.mo-q__title')!);
@@ -197,7 +208,8 @@ describe('createApp', () => {
   it('first CTA opens the lead form, then submits and navigates', async () => {
     const { root, app, fetchFn, navigate, storage } = setup();
     app.start(snapshot);
-    cardButton(root, 'Design my pod').click();
+    skipToPlan(root);
+    planButton(root, 'Get my quote').click();
     expect(text(root)).toContain("We'll save your plan so a Mini·O advisor can pick up where you left off.");
     expect(root.querySelector('input[type="email"]')).not.toBeNull();
     fillLeadForm(root, 'sam@example.com');
@@ -220,12 +232,14 @@ describe('createApp', () => {
       .mockImplementationOnce(async () => reply(200, { id: REC_ID })) as unknown as typeof fetch;
     const { root, app, fetchFn: spy } = setup({ fetchFn });
     app.start(snapshot);
-    cardButton(root, 'Design my pod').click();
+    skipToPlan(root);
+    planButton(root, 'Get my quote').click();
     fillLeadForm(root, 'sam@example.com');
     app.start({ ...snapshot, model: 'twelve' }); // client went to the planner and back
     resolve(reply(200, { id: REC_ID }));
     await flush();
-    cardButton(root, "Let's talk").click();
+    skipToPlan(root);
+    planButton(root, "Let's talk").click();
     await flush();
     expect(spy).toHaveBeenCalledTimes(2);
     expect(body(spy, 1).recordId).toBe(REC_ID);
@@ -235,7 +249,8 @@ describe('createApp', () => {
   it('lead form title does not promise an email', () => {
     const { root, app } = setup();
     app.start(snapshot);
-    cardButton(root, 'Design my pod').click();
+    skipToPlan(root);
+    planButton(root, 'Get my quote').click();
     expect(text(root)).not.toContain('send your plan');
     expect(text(root.querySelector('.mo-lead__title')!)).toBe('Save your plan');
   });
@@ -243,7 +258,8 @@ describe('createApp', () => {
   it('rejects an invalid email without sending anything', async () => {
     const { root, app, fetchFn } = setup();
     app.start(snapshot);
-    cardButton(root, 'Design my pod').click();
+    skipToPlan(root);
+    planButton(root, 'Get my quote').click();
     fillLeadForm(root, 'not-an-email');
     await flush();
     expect(fetchFn).not.toHaveBeenCalled();
@@ -253,10 +269,11 @@ describe('createApp', () => {
   it('later CTA updates the same record without the form', async () => {
     const { root, app, fetchFn, navigate } = setup();
     app.start(snapshot);
-    cardButton(root, 'Design my pod').click();
+    skipToPlan(root);
+    planButton(root, 'Get my quote').click();
     fillLeadForm(root, 'sam@example.com');
     await flush();
-    cardButton(root, "Let's talk").click();
+    planButton(root, "Let's talk").click();
     expect(root.querySelector('input[type="email"]')).toBeNull();
     await flush();
     expect(fetchFn).toHaveBeenCalledTimes(2);
@@ -271,10 +288,13 @@ describe('createApp', () => {
     const pending = new Promise<Response>((r) => { resolve = r; });
     const { root, app, fetchFn, navigate } = setup({ fetchFn: vi.fn(() => pending) as unknown as typeof fetch });
     app.start(snapshot);
-    cardButton(root, 'Design my pod').click();
+    skipToPlan(root);
+    planButton(root, 'Get my quote').click();
     fillLeadForm(root, 'sam@example.com');
-    cardButton(root, "Let's talk").click();
-    cardButton(root, 'Design my pod').click();
+    // The form and the saving screen replace Your plan, so the second and third clicks arrive as events.
+    const click = (cta: string) => root.dispatchEvent(new CustomEvent('minio:cta', { detail: cta, bubbles: true }));
+    click('talk');
+    click('design');
     expect(fetchFn).toHaveBeenCalledTimes(1);
     resolve(reply(200, { id: REC_ID }));
     await flush();
@@ -289,7 +309,8 @@ describe('createApp', () => {
       .mockResolvedValueOnce(reply(200, { id: REC_ID })) as unknown as typeof fetch;
     const { root, app, navigate } = setup({ fetchFn });
     app.start(snapshot);
-    cardButton(root, 'Design my pod').click();
+    skipToPlan(root);
+    planButton(root, 'Get my quote').click();
     fillLeadForm(root, 'sam@example.com');
     await flush();
     expect(text(root)).toContain('Field "Cost Low" cannot accept that value');
@@ -304,7 +325,8 @@ describe('createApp', () => {
     const fetchFn = vi.fn(async () => reply(422, { error: 'Nope' })) as unknown as typeof fetch;
     const { root, app, navigate } = setup({ fetchFn });
     app.start(snapshot);
-    cardButton(root, "Let's talk").click();
+    skipToPlan(root);
+    planButton(root, "Let's talk").click();
     fillLeadForm(root, 'sam@example.com');
     await flush();
     expect(text(root)).toContain('Nope');
@@ -316,7 +338,8 @@ describe('createApp', () => {
     const fetchFn = vi.fn(async () => reply(500, null)) as unknown as typeof fetch;
     const { root, app } = setup({ fetchFn });
     app.start(snapshot);
-    cardButton(root, 'Design my pod').click();
+    skipToPlan(root);
+    planButton(root, 'Get my quote').click();
     fillLeadForm(root, 'sam@example.com');
     await flush();
     expect(text(root)).toContain('Server error 500');
@@ -326,7 +349,8 @@ describe('createApp', () => {
     const fetchFn = vi.fn(async () => { throw new Error('Failed to fetch'); }) as unknown as typeof fetch;
     const { root, app } = setup({ fetchFn });
     app.start(snapshot);
-    cardButton(root, 'Design my pod').click();
+    skipToPlan(root);
+    planButton(root, 'Get my quote').click();
     fillLeadForm(root, 'sam@example.com');
     await flush();
     expect(text(root)).toContain('Failed to fetch');
@@ -338,15 +362,16 @@ describe('createApp', () => {
     first.app.start(snapshot);
     toTruck(first.root);
     choose(first.root, 'truckAccess', 'no');
-    cardButton(first.root, 'Design my pod').click();
+    skipToPlan(first.root);
+    planButton(first.root, 'Get my quote').click();
     fillLeadForm(first.root, 'sam@example.com');
     await flush();
 
     const second = setup({ storage: first.storage });
     expect(second.app.restore()).toEqual(snapshot);
-    expect(text(second.root.querySelector('.mo-q')!)).toContain('How wide is the narrowest point');
+    expect(second.root.querySelector('.mo-plan')).not.toBeNull();
     expect(text(second.root.querySelector('.mo-card')!)).toContain('truck + shed mule');
-    cardButton(second.root, "Let's talk").click();
+    planButton(second.root, "Let's talk").click();
     await flush();
     expect(second.fetchFn).toHaveBeenCalledTimes(1);
     expect(body(second.fetchFn).recordId).toBe(REC_ID);
@@ -400,7 +425,7 @@ describe('createApp', () => {
     expect(document.activeElement).toBe(plan.querySelector('h2'));
     expect(text(plan)).toContain(toCheckText('baseSlab'));
     expect(Array.from(plan.querySelectorAll('button')).map((b) => b.textContent))
-      .toEqual(["Let's talk", 'Design my pod', 'Save my plan', 'Back']);
+      .toEqual(["I'll send some", 'Skip', "Let's talk", 'Get my quote', 'Save my plan', 'Back']);
   });
 
   it('Back from Your plan returns to the last question', () => {
@@ -444,7 +469,8 @@ describe('createApp', () => {
     app.start(snapshot);
     toTruck(root);
     choose(root, 'truckAccess', 'unsure');
-    cardButton(root, "Let's talk").click();
+    skipToPlan(root);
+    planButton(root, "Let's talk").click();
     fillLeadForm(root, 'sam@example.com');
     await flush();
     const sent = body(fetchFn);
@@ -468,7 +494,8 @@ describe('createApp', () => {
     app.start({ ...snapshot, model: 'twelve' });
     root.dispatchEvent(new CustomEvent('minio:switch-model', { detail: 'sixteen', bubbles: true }));
     expect(text(root.querySelector('.mo-card')!)).toContain('The Sixteen');
-    cardButton(root, 'Design my pod').click();
+    skipToPlan(root);
+    planButton(root, 'Get my quote').click();
     fillLeadForm(root, 'sam@example.com');
     await flush();
     expect(body(fetchFn).snapshot.model).toBe('sixteen');
@@ -478,10 +505,11 @@ describe('createApp', () => {
   it('a CTA from the phone bar closes the open details sheet so the form is not hidden behind it', () => {
     const { root, app } = setup();
     app.start(snapshot);
+    answerAll(root);
     const card = root.querySelector<HTMLElement>('.mo-card')!;
     root.querySelector<HTMLButtonElement>('.mo-card__toggle')!.click();
     expect(card.dataset.open).toBe('true');
-    button(root.querySelector<HTMLElement>('.mo-card__bar-actions')!, 'Design my pod').click();
+    planButton(root, 'Get my quote').click();
     expect(card.dataset.open).toBe('false');
     expect(root.querySelector('.mo-card__toggle')!.getAttribute('aria-expanded')).toBe('false');
     expect(root.querySelector('input[type="email"]')).not.toBeNull();
@@ -599,7 +627,8 @@ describe('createApp', () => {
       .toBe('contractor/power.html?model=sixteen&door=standard&amps=50');
     choose(root, 'panelDistance', 'lt25');
     choose(root, 'panelRoute', 'soft');
-    cardButton(root, "Let's talk").click();
+    skipToPlan(root);
+    planButton(root, "Let's talk").click();
     fillLeadForm(root, 'sam@example.com');
     await flush();
     const sent = body(fetchFn);
@@ -749,7 +778,7 @@ describe('createApp', () => {
     expect(summary).not.toBeNull();
     const t = text(summary!);
     expect(t).toContain(headline(recommend(snapshot, { inside: ['none'], truckAccess: 'unsure' })));
-    expect(t).toContain('Delivery and site prep:');
+    expect(t).not.toMatch(/\$\d/);
     expect(t).toContain('Ready to ship about');
     expect(t).toContain("We'll check these with you on the call");
     expect(t).toContain(toCheckText('truckAccess'));
@@ -820,7 +849,8 @@ describe('About you in the app', () => {
     choose(root, 'otherQuote', 'yes');
     root.querySelector('textarea')!.value = 'Quiet at night';
     button(root, 'Next').click();
-    cardButton(root, 'Design my pod').click();
+    skipToPlan(root);
+    planButton(root, 'Get my quote').click();
     fillLeadForm(root, 'a@b.co');
     await flush();
     const sent = body(fetchFn);
@@ -828,4 +858,55 @@ describe('About you in the app', () => {
     expect(sent.readable.toCheck).toContain('One thing to get right: "Quiet at night"');
   });
 });
+});
+
+describe('Photos in the app', () => {
+  const photoButton = (root: HTMLElement, label: string) => button(root.querySelector<HTMLElement>('.mo-plan__photos')!, label);
+
+  it("I'll send some is saved, stays on Your plan, and goes out with whichever button is clicked", async () => {
+    const { root, app, fetchFn, navigate } = setup();
+    app.start(snapshot);
+    answerAll(root);
+    photoButton(root, "I'll send some").click();
+    expect(root.querySelector('.mo-plan')).not.toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(photoButton(root, "I'll send some").getAttribute('aria-pressed')).toBe('true');
+    expect(document.activeElement).toBe(photoButton(root, "I'll send some"));
+    planButton(root, "Let's talk").click();
+    fillLeadForm(root, 'sam@example.com');
+    await flush();
+    expect(body(fetchFn).answers.photos).toBe('willSend');
+  });
+
+  it('Skip is saved too, and the client can change their mind', () => {
+    const { root, app, storage } = setup();
+    app.start(snapshot);
+    answerAll(root);
+    photoButton(root, "I'll send some").click();
+    photoButton(root, 'Skip').click();
+    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers.photos).toBe('skip');
+    expect(photoButton(root, 'Skip').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('survives a restore without adding anything to the rep list', () => {
+    const first = setup();
+    first.app.start(snapshot);
+    answerAll(first.root);
+    const repList = (root: HTMLElement) => text(root.querySelector('.mo-plan__replist')!);
+    const before = repList(first.root);
+    photoButton(first.root, "I'll send some").click();
+    const second = setup({ storage: first.storage });
+    second.app.restore();
+    expect(photoButton(second.root, "I'll send some").getAttribute('aria-pressed')).toBe('true');
+    expect(repList(second.root)).toBe(before);
+  });
+
+  it('Back from Your plan still lands on the last question after choosing', () => {
+    const { root, app } = setup();
+    app.start(snapshot);
+    answerAll(root);
+    photoButton(root, 'Skip').click();
+    button(root.querySelector<HTMLElement>('.mo-plan')!, 'Back').click();
+    expect(qTitle(root)).toBe(questionCopy('panelRoute', 'sixteen').title);
+  });
 });

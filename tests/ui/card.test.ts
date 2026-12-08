@@ -2,11 +2,12 @@
 import { describe, it, expect } from 'vitest';
 import { renderCard, type CardView } from '../../src/assessment/ui/card';
 import {
-  REP_LIST_TITLE, coverageText, costLineText, describeChange, formatMoney, headline, leadTimeText, pillText,
+  REP_LIST_TITLE, coverageText, describeChange, formatMoney, headline, leadTimeText, pillText,
   noteText, toCheckText, reasonText,
 } from '../../src/assessment/ui/copy';
+import { FIXTURES } from './fixtures';
 import { recommend } from '../../src/assessment/core/rules';
-import { priceRecommendation, leadTime } from '../../src/assessment/core/pricing';
+import { leadTime } from '../../src/assessment/core/pricing';
 import { lookupLocation } from '../../src/assessment/core/location';
 import type { Answers, Location, ModelId, PlannerSnapshot, Recommendation } from '../../src/assessment/core/types';
 
@@ -23,7 +24,7 @@ function loc(zip: string): Location {
 function view(answers: Answers = {}, location: Location | null = null, model?: ModelId,
   change: CardView['change'] = null, snap: PlannerSnapshot = snapshot, open = false): CardView {
   const rec = recommend(snap, answers, model);
-  return { rec, cost: priceRecommendation(rec, location, answers), lead: leadTime(rec, location), location, change, open };
+  return { rec, lead: leadTime(rec, location), location, change, open };
 }
 
 function render(v: CardView): HTMLElement {
@@ -48,9 +49,7 @@ describe('renderCard', () => {
     expect(el.querySelector('.mo-card__title')!.textContent).toBe(headline(v.rec));
     expect(t).toContain('Delivery: tilt trailer');
     expect(t).toContain('Base: gravel pad');
-    expect(t).toContain('Delivery and site prep: $4,500 – $10,545');
-    expect(t).toContain('Add your ZIP code to see delivery and local prices.');
-    expect(t).toContain("Your pod's price comes from the configurator. This is what goes on top of it.");
+    expect(t).toContain(coverageText(null));
     expect(t).toContain('Ready to ship about 5–6 weeks after we receive payment');
     const img = el.querySelector('img');
     expect(img?.getAttribute('src')).toBe('assets/models/sixteen.jpg');
@@ -74,14 +73,12 @@ describe('renderCard', () => {
     expect(render(view()).querySelector('.mo-card__bar .mo-card__bar-change')).toBeNull();
   });
 
-  it('talk mode hides the range', () => {
+  it('talk mode shows the closer-look headline', () => {
     const el = render(view({ truckAccess: 'no', overhead: 'other', powerLines: 'yes', kitAccess: 'no' }));
     const t = text(el);
-    expect(t).toContain("We'll work this out with you");
+    expect(t).not.toContain("We'll work this out with you");
     expect(t).not.toContain('Delivery and site prep');
     expect(t).toContain("Your yard needs a closer look. Let's work out the best way in together.");
-    expect(button(el, 'Design my pod')).toBeTruthy();
-    expect(button(el, "Let's talk")).toBeTruthy();
   });
 
   it('card title is the headline and the rep-list heading is renamed', () => {
@@ -95,28 +92,32 @@ describe('renderCard', () => {
     expect(text(el)).not.toContain('To check');
   });
 
-  it("puts Let's talk first when there is something to check, in the card and the phone bar", () => {
-    const labels = (el: Element, sel: string) => Array.from(el.querySelectorAll(`${sel} button`)).map(b => b.textContent);
-    const classes = (el: Element, sel: string) => Array.from(el.querySelectorAll(`${sel} button`)).map(b => b.className);
-    const talk = render(view({ truckAccess: 'unsure' }));
-    for (const sel of ['.mo-card__actions', '.mo-card__bar-actions']) {
-      expect(labels(talk, sel), sel).toEqual(["Let's talk", 'Design my pod']);
-      expect(classes(talk, sel), sel).toEqual(['mo-btn mo-btn--primary', 'mo-btn mo-btn--secondary']);
-    }
-    const design = render(view());
-    for (const sel of ['.mo-card__actions', '.mo-card__bar-actions']) {
-      expect(labels(design, sel), sel).toEqual(['Design my pod', "Let's talk"]);
-      expect(classes(design, sel), sel).toEqual(['mo-btn mo-btn--primary', 'mo-btn mo-btn--secondary']);
+  it('has no call-to-action buttons: they live on Your plan', () => {
+    for (const [name, answers] of Object.entries(FIXTURES)) {
+      const el = render(view(answers));
+      const labels = Array.from(el.querySelectorAll('button')).map((b) => b.textContent?.trim());
+      for (const gone of ['Get my quote', "Let's talk", 'Design my pod', 'Save my plan']) {
+        expect(labels, name).not.toContain(gone);
+      }
+      expect(el.querySelector('.mo-card__actions, .mo-card__bar-actions'), name).toBeNull();
     }
   });
 
-  it('buttons dispatch minio:cta', () => {
-    const el = render(view());
-    const seen: string[] = [];
-    document.body.addEventListener('minio:cta', e => seen.push((e as CustomEvent<string>).detail));
-    button(el, 'Design my pod').click();
-    button(el, "Let's talk").click();
-    expect(seen).toEqual(['design', 'talk']);
+  it('shows no price anywhere, with every recommendation and location', () => {
+    for (const [name, answers] of Object.entries(FIXTURES)) {
+      for (const zip of [null, '98101', '99501', '59001']) {
+        const el = render(view(answers, zip === null ? null : loc(zip)));
+        expect(text(el), `${name} ${zip}`).not.toMatch(/\$\d/);
+        expect(el.querySelector('details'), `${name} ${zip}`).toBeNull();
+      }
+    }
+  });
+
+  it('renders the timing note, in the card and nowhere else twice', () => {
+    const v = view({ when: 'asap' });
+    const el = render(v);
+    expect(text(el.querySelector('.mo-card__notes')!)).toContain(noteText('timing', v.lead));
+    expect(text(render(view({ when: '1to3' })))).not.toContain(noteText('timing', v.lead));
   });
 
   it('switch model button appears with the twelve shower note', () => {
@@ -163,30 +164,6 @@ describe('renderCard', () => {
     expect(el.querySelector('.mo-card__tocheck')).toBeNull();
   });
 
-  it('shows side items beside the range', () => {
-    const crane = text(render(view({ truckAccess: 'no', pathWidth: 'narrow', powerLines: 'no', streetDistance: '100to150' })));
-    expect(crane).toContain('+ crane, from $4,000');
-    const raised = text(render(view({ existingBase: 'none', groundFlat: 'steep' }, loc('98101'))));
-    expect(raised).toContain('+ raised base, from $14,025, priced in person');
-    const ak = text(render(view({}, loc('99501'))));
-    expect(ak).toContain('+ shipping, quoted separately');
-  });
-
-  it('lists the breakdown and marks reference lines', () => {
-    const el = render(view());
-    const details = el.querySelector('details');
-    expect(details).toBeTruthy();
-    const rows = Array.from(details!.querySelectorAll('li')).map(li => text(li));
-    expect(rows.some(r => r.startsWith('Power') && r.includes('(reference)'))).toBe(true);
-    expect(rows.some(r => r.startsWith('Base') && r.includes('(reference)'))).toBe(true);
-    const priced = Array.from(render(view({}, loc('98101'))).querySelectorAll('details li')).map(li => text(li));
-    expect(priced.find(r => r.startsWith('Shipping'))).toContain('$1,100');
-    expect(priced.find(r => r.startsWith('Base'))).not.toContain('(reference)');
-    const steps = view({ truckAccess: 'no', pathWidth: 'wide', turn: 'none', overhead: 'clear', pathGround: 'shortSteps' });
-    const ramps = Array.from(render(steps).querySelectorAll('details li')).map(li => text(li));
-    expect(ramps.find(r => r.startsWith('Ramps for the steps'))).toContain('$250');
-  });
-
   it('shows the coverage label for the location', () => {
     expect(text(render(view({}, loc('98101'))))).toContain('Mini·O arranges local contractors in your area.');
   });
@@ -197,7 +174,7 @@ describe('renderCard', () => {
     for (const el of [render(view({}, outside)), render(view({}, loc('98101')))]) {
       expect(el.querySelectorAll('a[href^="contractor/"]')).toHaveLength(0);
     }
-    expect(text(render(view({}, outside)))).toContain("We don't arrange contractors in your area yet. These prices are a reference for your own contractor.");
+    expect(text(render(view({}, outside)))).toContain(coverageText(outside));
   });
 
   it('collapses on small screens with an aria-expanded toggle', () => {
@@ -281,25 +258,16 @@ describe('copy', () => {
     expect(pillText(r({ method: 'talk' })).delivery).toBe("let's talk");
   });
 
-  it('writes the cost line', () => {
-    expect(costLineText({ mode: 'talk' })).toBe("We'll work this out with you");
-    const base = { mode: 'range' as const, lines: [], side: [], locationKnown: true };
-    expect(costLineText({ ...base, low: 4500, high: 10545, andUp: false })).toBe('Delivery and site prep: $4,500 – $10,545');
-    expect(costLineText({ ...base, low: 3000, high: 3000, andUp: false })).toBe('Delivery and site prep: $3,000');
-    expect(costLineText({ ...base, low: 4500, high: 10545, andUp: true })).toBe('Delivery and site prep: $4,500 – $10,545+');
-    expect(costLineText({ ...base, low: 3000, high: 3000, andUp: true })).toBe('Delivery and site prep: $3,000+');
-  });
-
   it('writes lead times without dates', () => {
     expect(leadTimeText({ minWeeks: 5, maxWeeks: 5 })).toBe('Ready to ship about 5 weeks after we receive payment');
     expect(leadTimeText({ minWeeks: 5, maxWeeks: 6 })).toBe('Ready to ship about 5–6 weeks after we receive payment');
   });
 
-  it('writes the coverage label', () => {
-    expect(coverageText(null)).toBe('Add your ZIP code to see delivery and local prices.');
+  it('writes the coverage label without mentioning prices', () => {
+    expect(coverageText(null)).toBe('Add your ZIP code to see what delivery looks like where you are.');
     expect(coverageText(loc('98101'))).toBe('Mini·O arranges local contractors in your area.');
     expect(coverageText({ ...loc('98101'), inCoverage: false }))
-      .toBe("We don't arrange contractors in your area yet. These prices are a reference for your own contractor.");
+      .toBe("We don't arrange contractors in your area yet. Your plan is a guide for your own contractor.");
   });
 
   it('has text for every note, to-check and reason code', () => {

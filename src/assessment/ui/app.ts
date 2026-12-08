@@ -118,7 +118,7 @@ export function createApp(root: HTMLElement, deps: AppDeps) {
     else if (flow?.kind === 'submitting') renderSaving(slot);
     else if (flow?.kind === 'failed') renderFailure(slot, flow.message);
     else if (flow?.kind === 'saved') renderSaved(slot);
-    else if (s.currentId === 'end') renderPlan(slot, { ...view, offerPrint });
+    else if (s.currentId === 'end') renderPlan(slot, { ...view, offerPrint, photos: s.answers.photos });
     else {
       const visible = visibleQuestions(s.answers);
       const index = visible.indexOf(s.currentId);
@@ -282,6 +282,15 @@ export function createApp(root: HTMLElement, deps: AppDeps) {
     const f = flow;
     if (f?.kind !== 'failed') return;
     if (f.cta === 'save') { flow = null; offerPrint = true; render(true); } else finish(f.cta);
+  });
+  // The photo section on Your plan. Saved with the answers, so whichever button the client clicks next sends it.
+  on<unknown>('minio:photos', (value) => {
+    if (value !== 'willSend' && value !== 'skip') throw new Error(`Unknown photo choice: ${String(value)}`);
+    current().answers.photos = value;
+    save();
+    render(false);
+    // render() rebuilt the panel; put keyboard focus back on the button the client pressed.
+    panelHost.querySelector<HTMLElement>(`[data-photos="${value}"]`)?.focus();
   });
   on<void>('minio:print', () => deps.print());
   on<void>('minio:dismiss', () => { flow = null; render(true); });

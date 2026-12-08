@@ -1,22 +1,23 @@
 // "Your plan": the panel after the last question on screen 2 (spec 6). The headline, the numbered
-// walk-through, the rep list, the price as a supporting detail, and the buttons. Built with
-// createElement and textContent only. Buttons dispatch bubbling events; the app decides what they do.
+// walk-through, the rep list, the lead time, the photo request and the buttons. It shows no price
+// (spec 6.5). Built with createElement and textContent only. Buttons dispatch bubbling events; the
+// app decides what they do.
 import './plan-view.css';
-import type { CostSummary, LeadTime, Location, Recommendation } from '../core/types';
+import type { Answers, LeadTime, Location, Recommendation } from '../core/types';
 import {
-  PRICE_DISCLAIMER, REP_LIST_TITLE, TALK_FIRST_LINE, costLineText, coverageText, headline, leadTimeText,
-  noteText, rangeText, sideItemText, toCheckText,
+  PHOTO_ADVISOR_LINE, PHOTO_REQUEST, PHOTO_SEND_LABEL, PHOTO_SKIP_LABEL, PHOTO_TITLE, REP_LIST_TITLE,
+  TALK_FIRST_LINE, coverageText, headline, leadTimeText, noteText, toCheckText,
 } from './copy';
 import { planSteps, type PlanStep } from './plan-copy';
-import { LINE_LABEL } from './print';
 
 export interface PlanView {
   rec: Recommendation;
-  cost: CostSummary;
   lead: LeadTime;
   location: Location | null;
   /** The client chose "Continue without saving" after a failed save: offer printing instead. */
   offerPrint: boolean;
+  /** The photo section's saved choice, if the client has made one. */
+  photos?: Answers['photos'];
 }
 
 /** Let's talk leads when there is something to check with the client, or the plan itself is a call (spec 6.5). */
@@ -44,9 +45,9 @@ function button(label: string, className: string, onClick: () => void): HTMLButt
   return b;
 }
 
-/** Design my pod and Let's talk, primary first. The card uses the same pair (spec 6.5). */
-export function ctaButtons(el: HTMLElement, rec: Recommendation): HTMLButtonElement[] {
-  const design = (className: string) => button('Design my pod', className, () => emit(el, 'minio:cta', 'design'));
+/** Get my quote and Let's talk, primary first (spec 6.4). The 'design' cta keeps its name; only the label changed. */
+function ctaButtons(el: HTMLElement, rec: Recommendation): HTMLButtonElement[] {
+  const design = (className: string) => button('Get my quote', className, () => emit(el, 'minio:cta', 'design'));
   const talk = (className: string) => button("Let's talk", className, () => emit(el, 'minio:cta', 'talk'));
   return talkFirst(rec)
     ? [talk('mo-btn mo-btn--primary'), design('mo-btn mo-btn--secondary')]
@@ -69,35 +70,32 @@ function stepItem(step: PlanStep): HTMLLIElement {
   return li;
 }
 
-function priceBlock(cost: CostSummary, lead: LeadTime, location: Location | null): HTMLElement {
-  const wrap = h('div', 'mo-plan__price');
-  wrap.append(h('p', 'mo-plan__cost', costLineText(cost)));
-  if (cost.mode === 'range') {
-    if (cost.side.length > 0) {
-      const side = h('ul', 'mo-plan__side');
-      for (const item of cost.side) side.append(h('li', undefined, sideItemText(item)));
-      wrap.append(side);
-    }
-    wrap.append(h('p', 'mo-plan__disclaimer', PRICE_DISCLAIMER));
-    const details = h('details', 'mo-plan__breakdown');
-    details.append(h('summary', undefined, 'See the breakdown'));
-    const list = h('ul');
-    for (const line of cost.lines) {
-      const li = h('li');
-      const amount = rangeText(line.low, line.high, line.andUp) + (line.reference ? ' (reference)' : '');
-      li.append(h('span', undefined, LINE_LABEL[line.id]), h('span', undefined, amount));
-      list.append(li);
-    }
-    details.append(list);
-    wrap.append(details, h('p', 'mo-plan__lead', leadTimeText(lead)));
-  }
+function leadBlock(rec: Recommendation, lead: LeadTime, location: Location | null): HTMLElement {
+  const wrap = h('div', 'mo-plan__lead-block');
+  if (rec.method !== 'talk') wrap.append(h('p', 'mo-plan__lead', leadTimeText(lead)));
   wrap.append(h('p', 'mo-plan__coverage', coverageText(location)));
   return wrap;
 }
 
-/** Dispatches `minio:cta` ('design' | 'talk' | 'save'), `minio:print` and `minio:back`. */
+/** Optional, above the buttons and not a pop-up. Skipping changes nothing (spec 6.6). DRAFT copy for Fred. */
+function photoSection(el: HTMLElement, chosen: Answers['photos']): HTMLElement {
+  const section = h('div', 'mo-plan__photos');
+  section.append(h('h3', undefined, PHOTO_TITLE), h('p', undefined, PHOTO_REQUEST), h('p', undefined, PHOTO_ADVISOR_LINE));
+  const row = h('div', 'mo-plan__photo-actions');
+  const choice = (label: string, value: 'willSend' | 'skip'): HTMLButtonElement => {
+    const b = button(label, 'mo-btn mo-btn--secondary', () => emit(el, 'minio:photos', value));
+    b.dataset.photos = value;
+    b.setAttribute('aria-pressed', String(chosen === value));
+    return b;
+  };
+  row.append(choice(PHOTO_SEND_LABEL, 'willSend'), choice(PHOTO_SKIP_LABEL, 'skip'));
+  section.append(row);
+  return section;
+}
+
+/** Dispatches `minio:cta` ('design' | 'talk' | 'save'), `minio:photos` ('willSend' | 'skip'), `minio:print` and `minio:back`. */
 export function renderPlan(el: HTMLElement, view: PlanView): void {
-  const { rec, cost, lead, location, offerPrint } = view;
+  const { rec, lead, location, offerPrint, photos } = view;
   el.className = 'mo-plan';
 
   const nodes: HTMLElement[] = [h('h2', 'mo-plan__title', headline(rec))];
@@ -120,7 +118,7 @@ export function renderPlan(el: HTMLElement, view: PlanView): void {
     nodes.push(section);
   }
 
-  nodes.push(priceBlock(cost, lead, location));
+  nodes.push(leadBlock(rec, lead, location), photoSection(el, photos));
 
   const actions = h('div', 'mo-plan__actions');
   actions.append(...ctaButtons(el, rec));

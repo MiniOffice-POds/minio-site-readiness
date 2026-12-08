@@ -40,20 +40,19 @@
 .mo-plan__replist ul { margin: 0; padding-left: 20px; }
 .mo-plan__talk { margin: 8px 0 0; font-weight: 600; }
 
-.mo-plan__price { margin: 0 0 16px; }
-.mo-plan__cost { margin: 0 0 4px; font-size: 18px; font-weight: 600; }
-.mo-plan__side { margin: 0 0 4px; padding: 0; list-style: none; font-weight: 600; }
-.mo-plan__disclaimer { margin: 4px 0 12px; color: var(--mo-muted); font-size: 14px; }
-.mo-plan__breakdown { margin-bottom: 12px; font-size: 14px; }
-.mo-plan__breakdown summary { cursor: pointer; color: var(--mo-muted); }
-.mo-plan__breakdown ul { margin: 8px 0 0; padding: 0; list-style: none; }
-.mo-plan__breakdown li { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; border-bottom: 1px solid var(--mo-line); }
+.mo-plan__lead-block { margin: 0 0 16px; }
 .mo-plan__lead, .mo-plan__coverage { margin: 0 0 8px; font-size: 14px; }
 .mo-plan__coverage { color: var(--mo-muted); }
 
+.mo-plan__photos { margin: 0 0 16px; padding: 10px 12px; border: 1px solid var(--mo-line); border-radius: 8px; font-size: 14px; }
+.mo-plan__photos h3 { margin: 0 0 4px; font-size: 16px; }
+.mo-plan__photos p { margin: 0 0 8px; }
+.mo-plan__photo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.mo-plan__photo-actions .mo-btn[aria-pressed="true"] { background: var(--mo-red); color: #fff; }
+
 .mo-plan__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .mo-plan__back { display: block; padding: 8px 0; border: 0; background: none; color: var(--mo-muted); font: inherit; text-decoration: underline; cursor: pointer; }
-.mo-plan__back:focus-visible, .mo-plan__breakdown summary:focus-visible { outline: 3px solid var(--mo-ink); outline-offset: 2px; }
+.mo-plan__back:focus-visible { outline: 3px solid var(--mo-ink); outline-offset: 2px; }
 
 @media (max-width: 767px) {
   .mo-plan__step { padding: 12px 12px 12px 48px; }
