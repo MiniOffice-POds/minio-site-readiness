@@ -4,9 +4,10 @@ import { renderPlan, talkFirst, type PlanView } from '../../src/assessment/ui/pl
 import {
   PHOTO_ADVISOR_LINE, PHOTO_REQUEST, PHOTO_SEND_LABEL, PHOTO_SKIP_LABEL, coverageText, headline, leadTimeText, noteText, toCheckText,
 } from '../../src/assessment/ui/copy';
-import { planSteps } from '../../src/assessment/ui/plan-copy';
+import { KIT_EXPLAINER, planSteps } from '../../src/assessment/ui/plan-copy';
 import { recommend } from '../../src/assessment/core/rules';
 import { leadTime } from '../../src/assessment/core/pricing';
+import { kitDrawing } from '../../src/assessment/ui/drawings';
 import { lookupLocation } from '../../src/assessment/core/location';
 import type { Answers, Location, ModelId, PlannerSnapshot } from '../../src/assessment/core/types';
 
@@ -199,6 +200,27 @@ describe('renderPlan', () => {
   it('offers print only when asked', () => {
     renderPlan(el, view());
     expect(Array.from(el.querySelectorAll('button')).some((b) => b.textContent === 'Print / save as PDF')).toBe(false);
+  });
+});
+
+describe('the kit explainer', () => {
+  const withMethod = (method: 'kit' | 'tiltTrailer') => {
+    const v = view();
+    return { ...v, rec: { ...v.rec, method } };
+  };
+
+  it('shows under Delivery for a kit: its picture, title and items', () => {
+    renderPlan(el, withMethod('kit'));
+    const ex = el.querySelector('.mo-plan__explainer')!;
+    expect(ex.closest('li')!.querySelector('h3')!.textContent).toBe('Delivery');
+    expect(ex.querySelector('svg')!.outerHTML).toBe(new DOMParser().parseFromString(kitDrawing(), 'text/html').body.innerHTML);
+    expect(text(ex)).toContain(KIT_EXPLAINER.title);
+    expect(Array.from(ex.querySelectorAll('li')).map((li) => li.textContent)).toEqual(KIT_EXPLAINER.items);
+  });
+
+  it('is not shown for any other delivery method', () => {
+    renderPlan(el, withMethod('tiltTrailer'));
+    expect(el.querySelector('.mo-plan__explainer')).toBeNull();
   });
 });
 

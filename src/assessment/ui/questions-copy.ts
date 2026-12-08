@@ -37,6 +37,35 @@ export const PANEL_EXPLAINER: { title: "What's an electrical panel?"; paragraphs
   ],
 };
 
+/**
+ * Shown in the how-to-measure section of the panel question, under the panel explainer (spec 7). Item n
+ * matches callout n in powerOptionsDrawing. States no amperage and names no parts.
+ * DRAFT for Fred: Fred reviews every string here.
+ */
+export const POWER_EXPLAINER: { title: string; items: string[] } = {
+  title: 'Two ways power gets to the pod',
+  items: [
+    'An outdoor outlet and a cord. An electrician puts an outdoor outlet near the pod, like the ones at an RV site, and a cord plugs the pod into it.',
+    'A buried line. An electrician runs a line under the ground from your panel to the pod and connects it straight in.',
+  ],
+};
+
+/**
+ * Shown in the how-to-measure section of the existing-base question (spec 7). Item n matches callout n in
+ * baseOptionsDrawing. The last two lines follow the Base step's wording in plan-copy.ts.
+ * DRAFT for Fred: Fred reviews every string here.
+ */
+export const BASE_EXPLAINER: { title: string; items: string[] } = {
+  title: 'Kinds of base',
+  items: [
+    'A gravel pad: a flat bed of packed gravel.',
+    'A concrete slab: a flat, solid concrete surface, like a patio.',
+    'An existing deck: a wood deck you already have. We check that it is big enough and level.',
+    "A raised base: used when the ground is too steep for a gravel pad. We'll price it with you in person.",
+    "Right on the ground: flat grass or dirt with nothing under the pod. We'll confirm the details with you.",
+  ],
+};
+
 export function questionCopy(id: QuestionId, model: ModelId): QuestionCopy {
   const m = MODELS[model];
   const turnFt = MULE_TURN_FT[model];

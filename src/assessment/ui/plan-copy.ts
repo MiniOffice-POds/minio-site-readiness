@@ -1,5 +1,6 @@
 // Client-facing walk-through steps for "Your plan" (spec 6.2). Pure: recommendation and location
 // in, plain-English steps out. Fred reviews every string here.
+import { KIT_ACCESS_FT } from '../core/data';
 import type { Location, Method, Recommendation } from '../core/types';
 import { noteText } from './copy';
 
@@ -8,6 +9,8 @@ export interface PlanStep {
   title: string;
   lines: string[];
   link: { href: string; label: string } | null;
+  /** A small picture-and-list explainer under the step. Only the Delivery step of a kit has one. */
+  explainer?: { title: string; items: string[] };
 }
 
 const DELIVERY_LINE: Record<Method, string> = {
@@ -16,6 +19,19 @@ const DELIVERY_LINE: Record<Method, string> = {
   crane: 'A crane lifts your pod from the street onto the spot.',
   kit: 'Your pod arrives as a kit, and a local crew builds it on the spot.',
   talk: "We'll work out the best way in with you on a call.",
+};
+
+/**
+ * Under Delivery when the pod comes as a kit (spec 7). Item n matches callout n in kitDrawing. The largest
+ * piece's size is left out until spec 11 item 5 is answered.
+ * DRAFT for Fred: Fred reviews every string here.
+ */
+export const KIT_EXPLAINER: { title: string; items: string[] } = {
+  title: 'How a kit arrives',
+  items: [
+    'The pod comes as a set of pieces instead of one box.',
+    `The pieces have to fit through the smallest opening on the way in, like a regular door or gate at least ${KIT_ACCESS_FT} ft wide.`,
+  ],
 };
 
 const WATER_LINE = 'Your pod will need a licensed plumber to connect it to your water and sewer. We can help coordinate one, or if you have someone you trust, even better.';
@@ -31,7 +47,9 @@ function deliveryStep(rec: Recommendation, location: Location | null): PlanStep 
   for (const code of rec.notes) {
     if (code === 'softGround' || code === 'kitUnloading') lines.push(noteText(code));
   }
-  return { id: 'delivery', title: 'Delivery', lines, link: null };
+  const step: PlanStep = { id: 'delivery', title: 'Delivery', lines, link: null };
+  if (rec.method === 'kit') step.explainer = KIT_EXPLAINER;
+  return step;
 }
 
 function baseStep(rec: Recommendation, location: Location | null): PlanStep {

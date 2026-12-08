@@ -1,8 +1,12 @@
+// @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
-import { NO_DRAWING, drawing, panelDrawing } from '../../src/assessment/ui/drawings';
-import { questionCopy } from '../../src/assessment/ui/questions-copy';
+import {
+  NO_DRAWING, baseOptionsDrawing, drawing, kitDrawing, overheadDrawing, panelDrawing, powerOptionsDrawing,
+} from '../../src/assessment/ui/drawings';
+import { BASE_EXPLAINER, POWER_EXPLAINER, questionCopy } from '../../src/assessment/ui/questions-copy';
+import { KIT_EXPLAINER } from '../../src/assessment/ui/plan-copy';
 import { QUESTION_ORDER as ALL_QUESTIONS } from '../../src/assessment/core/questions';
-import { MULE_TURN_FT } from '../../src/assessment/core/data';
+import { KIT_ACCESS_FT, MULE_TURN_FT } from '../../src/assessment/core/data';
 
 // The budget screen shows a price range and the About you questions are about the client: no drawing.
 const QUESTION_ORDER = ALL_QUESTIONS.filter((id) => !(NO_DRAWING as readonly string[]).includes(id));
@@ -55,5 +59,50 @@ describe('drawings', () => {
   it('no external references', () => {
     for (const id of QUESTION_ORDER) expect(drawing(id, 'sixteen')).not.toMatch(/href=|src=|url\(/);
     expect(panelDrawing()).not.toMatch(/href=|src=|url\(/);
+  });
+});
+
+describe('v4 drawings and explainers (spec 7)', () => {
+  const NEW: [string, string][] = [
+    ['overheadDrawing', overheadDrawing('station')],
+    ['powerOptionsDrawing', powerOptionsDrawing()],
+    ['baseOptionsDrawing', baseOptionsDrawing()],
+    ['kitDrawing', kitDrawing()],
+  ];
+
+  it.each(NEW)('%s parses as SVG, uses the brand red, loads nothing', (_name, svg) => {
+    const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    expect(doc.querySelector('parsererror')).toBeNull();
+    expect(doc.documentElement.tagName).toBe('svg');
+    expect(svg).toContain('#ED3648');
+    expect(svg).toContain('#535266');
+    expect(svg).toContain('#E3CDBF');
+    expect(svg).not.toContain('<script');
+    expect(svg).not.toContain('href=');
+    expect(svg).not.toContain('$');
+  });
+
+  it("overheadDrawing is the overhead question's drawing and carries the model figure", () => {
+    expect(overheadDrawing('station')).toContain('13 ft');
+    expect(overheadDrawing('twelve')).not.toContain('13 ft');
+    expect(drawing('overhead', 'sixteen')).toBe(overheadDrawing('sixteen'));
+  });
+
+  it('each explainer drawing has one callout per explainer item, numbered in order', () => {
+    const ids = (svg: string) => [...svg.matchAll(/data-callout="(\d+)"/g)].map((m) => Number(m[1]));
+    expect(ids(powerOptionsDrawing())).toEqual([1, 2]);
+    expect(POWER_EXPLAINER.items.length).toBe(2);
+    expect(ids(baseOptionsDrawing())).toEqual([1, 2, 3, 4, 5]);
+    expect(BASE_EXPLAINER.items.length).toBe(5);
+    expect(ids(kitDrawing())).toEqual([1, 2]);
+    expect(KIT_EXPLAINER.items.length).toBe(2);
+  });
+
+  it('the power drawing states no amperage and names no parts', () => {
+    expect(powerOptionsDrawing()).not.toMatch(/(30|50) ?a|amp|volt|nema|twist/i);
+  });
+
+  it('the kit drawing marks the opening from KIT_ACCESS_FT', () => {
+    expect(kitDrawing()).toContain(`${KIT_ACCESS_FT} ft`);
   });
 });

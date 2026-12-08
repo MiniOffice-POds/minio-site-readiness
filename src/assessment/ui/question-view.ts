@@ -7,8 +7,8 @@ import { lookupLocation } from '../core/location';
 import { QUESTION_GROUP } from '../core/questions';
 import { MODELS } from '../core/data';
 import { rangeLine } from './copy';
-import { NO_DRAWING, drawing, panelDrawing } from './drawings';
-import { PANEL_EXPLAINER, questionCopy, type QuestionCopy } from './questions-copy';
+import { NO_DRAWING, baseOptionsDrawing, drawing, panelDrawing, powerOptionsDrawing } from './drawings';
+import { BASE_EXPLAINER, PANEL_EXPLAINER, POWER_EXPLAINER, questionCopy, type QuestionCopy } from './questions-copy';
 
 export interface QuestionView {
   id: QuestionId;
@@ -168,6 +168,19 @@ function panelExplainer(): HTMLElement {
   return wrap;
 }
 
+/** A titled drawing with its numbered list, inside a question's help (spec 7). The drawing is constant SVG, never user input. */
+function listExplainer(content: { title: string; items: string[] }, svg: string): HTMLElement {
+  const wrap = h('div', 'mo-q__explainer');
+  wrap.append(h('h3', undefined, content.title));
+  const art = h('div', 'mo-q__art');
+  art.innerHTML = svg;
+  wrap.append(art);
+  const list = h('ol', 'mo-q__steps');
+  for (const item of content.items) list.append(h('li', undefined, item));
+  wrap.append(list);
+  return wrap;
+}
+
 function specLink(kind: 'base' | 'power', q: QuestionView): HTMLElement {
   const p = h('p', 'mo-q__speclink');
   const a = h('a', undefined, `Get the ${kind} spec for your contractor`);
@@ -216,7 +229,8 @@ export function renderQuestion(el: HTMLElement, q: QuestionView): void {
   const steps = h('ol', 'mo-q__steps');
   for (const step of copy.steps) steps.append(h('li', undefined, step));
   details.append(steps);
-  if (q.id === 'panelDistance') details.append(panelExplainer());
+  if (q.id === 'panelDistance') details.append(panelExplainer(), listExplainer(POWER_EXPLAINER, powerOptionsDrawing()));
+  if (q.id === 'existingBase') details.append(listExplainer(BASE_EXPLAINER, baseOptionsDrawing()));
   if (copy.specLink) details.append(specLink(copy.specLink, q));
 
   let controls: HTMLElement;

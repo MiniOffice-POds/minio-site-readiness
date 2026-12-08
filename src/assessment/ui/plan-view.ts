@@ -8,6 +8,7 @@ import {
   PHOTO_ADVISOR_LINE, PHOTO_REQUEST, PHOTO_SEND_LABEL, PHOTO_SKIP_LABEL, PHOTO_TITLE, REP_LIST_TITLE,
   TALK_FIRST_LINE, coverageText, headline, leadTimeText, noteText, toCheckText,
 } from './copy';
+import { kitDrawing } from './drawings';
 import { planSteps, type PlanStep } from './plan-copy';
 
 export interface PlanView {
@@ -58,6 +59,17 @@ function stepItem(step: PlanStep): HTMLLIElement {
   const li = h('li', 'mo-plan__step');
   li.append(h('h3', undefined, step.title));
   for (const line of step.lines) li.append(h('p', undefined, line));
+  if (step.explainer) {
+    const ex = h('div', 'mo-plan__explainer');
+    ex.append(h('h4', undefined, step.explainer.title));
+    const art = h('div', 'mo-plan__art');
+    art.innerHTML = kitDrawing(); // constant SVG from drawings.ts, never user input
+    ex.append(art);
+    const list = h('ol');
+    for (const item of step.explainer.items) list.append(h('li', undefined, item));
+    ex.append(list);
+    li.append(ex);
+  }
   if (step.link) {
     const a = h('a', undefined, step.link.label);
     a.href = step.link.href;

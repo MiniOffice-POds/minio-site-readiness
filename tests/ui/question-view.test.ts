@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
 import { renderQuestion } from '../../src/assessment/ui/question-view';
-import { PANEL_EXPLAINER, questionCopy } from '../../src/assessment/ui/questions-copy';
+import { BASE_EXPLAINER, PANEL_EXPLAINER, POWER_EXPLAINER, questionCopy } from '../../src/assessment/ui/questions-copy';
 import { rangeLine } from '../../src/assessment/ui/copy';
-import { NO_DRAWING, drawing, panelDrawing } from '../../src/assessment/ui/drawings';
+import { NO_DRAWING, baseOptionsDrawing, drawing, panelDrawing, powerOptionsDrawing } from '../../src/assessment/ui/drawings';
 import { QUESTION_ORDER } from '../../src/assessment/core/questions';
 import type { ModelId, QuestionId } from '../../src/assessment/core/types';
 
@@ -95,6 +95,38 @@ describe('renderQuestion', () => {
   it('only the panel question has the explainer', () => {
     for (const id of QUESTION_ORDER.filter((q) => q !== 'panelDistance')) {
       expect(text(render({ id })), id).not.toContain("What's an electrical panel?");
+    }
+  });
+
+  it('the power help shows the two ways power gets to the pod, with their drawing', () => {
+    const el = render({ id: 'panelDistance', amps: 50 });
+    const ex = Array.from(el.querySelectorAll('.mo-q__explainer')).find((x) => text(x).includes(POWER_EXPLAINER.title))!;
+    expect(ex.closest('details')).not.toBeNull();
+    expect(ex.querySelector('.mo-q__art')!.innerHTML).toBe(serialized(powerOptionsDrawing()));
+    expect(Array.from(ex.querySelectorAll('li')).map((li) => li.textContent)).toEqual(POWER_EXPLAINER.items);
+    expect(POWER_EXPLAINER.items.length).toBe(2);
+    expect(POWER_EXPLAINER.items[0]).toMatch(/outlet/i);
+    expect(POWER_EXPLAINER.items[0]).toMatch(/cord/i);
+    expect(POWER_EXPLAINER.items[1]).toMatch(/buried|underground/i);
+    expect(text(ex)).not.toMatch(/(30|50) ?a|amp|volt/i);
+  });
+
+  it('the base help shows the five kinds of base, with their drawing', () => {
+    const el = render({ id: 'existingBase' });
+    const ex = Array.from(el.querySelectorAll('.mo-q__explainer')).find((x) => text(x).includes(BASE_EXPLAINER.title))!;
+    expect(ex.closest('details')).not.toBeNull();
+    expect(ex.querySelector('.mo-q__art')!.innerHTML).toBe(serialized(baseOptionsDrawing()));
+    const items = Array.from(ex.querySelectorAll('li')).map((li) => li.textContent!);
+    expect(items).toEqual(BASE_EXPLAINER.items);
+    expect(items.length).toBe(5);
+    for (const [i, word] of ['gravel', 'slab', 'deck', 'raised', 'ground'].entries()) expect(items[i]!.toLowerCase()).toContain(word);
+  });
+
+  it('the power and base explainers appear on no other question', () => {
+    for (const id of QUESTION_ORDER.filter((q) => q !== 'panelDistance' && q !== 'existingBase')) {
+      const t = text(render({ id }));
+      expect(t, id).not.toContain(POWER_EXPLAINER.title);
+      expect(t, id).not.toContain(BASE_EXPLAINER.title);
     }
   });
 

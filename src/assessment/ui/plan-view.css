@@ -33,6 +33,11 @@
 .mo-plan__step p { margin: 0 0 4px; font-size: 15px; }
 .mo-plan__step p:last-child { margin-bottom: 0; }
 .mo-plan__link { margin-top: 6px; }
+.mo-plan__explainer { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--mo-line); }
+.mo-plan__explainer h4 { margin: 0 0 6px; font-size: 15px; }
+.mo-plan__art { max-width: 320px; margin: 0 0 8px; }
+.mo-plan__art svg { display: block; width: 100%; height: auto; }
+.mo-plan__explainer ol { margin: 0; padding-left: 20px; font-size: 15px; }
 .mo-plan a { color: var(--mo-red); }
 
 .mo-plan__replist { margin: 0 0 16px; padding: 10px 12px; background: #f7f8f9; border-radius: 8px; font-size: 14px; }

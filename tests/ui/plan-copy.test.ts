@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { planSteps } from '../../src/assessment/ui/plan-copy';
+import { KIT_EXPLAINER, planSteps } from '../../src/assessment/ui/plan-copy';
+import { KIT_ACCESS_FT } from '../../src/assessment/core/data';
 import { headline, noteText } from '../../src/assessment/ui/copy';
 import { recommend } from '../../src/assessment/core/rules';
 import { lookupLocation } from '../../src/assessment/core/location';
@@ -115,5 +116,20 @@ describe('planSteps', () => {
     const blob = variants.flatMap(r => [headline(r), ...planSteps(r, outside).flatMap(s => s.lines)]).join(' ').toLowerCase();
     for (const w of ['permit', 'septic', 'amperage']) expect(blob).not.toContain(w);
     expect(blob).not.toMatch(/\b(30|50) ?a\b|\bvolts?\b/); // the Power step says "30-amp" in plain words, never "30A"
+  });
+  it('the kit explainer sits under Delivery for a kit and nowhere else', () => {
+    const kit = planSteps(rec({ method: 'kit' }), null);
+    expect(kit[0]!.explainer).toEqual(KIT_EXPLAINER);
+    expect(kit.slice(1).every((s) => s.explainer === undefined)).toBe(true);
+    for (const method of ['tiltTrailer', 'shedMule', 'crane', 'talk'] as const) {
+      expect(planSteps(rec({ method }), null).every((s) => s.explainer === undefined), method).toBe(true);
+    }
+  });
+  it('the kit explainer names the 3 ft opening, no price and no piece size', () => {
+    const blob = [KIT_EXPLAINER.title, ...KIT_EXPLAINER.items].join(' ');
+    expect(blob).toContain(`${KIT_ACCESS_FT} ft`);
+    expect(blob).not.toContain('$');
+    expect(blob.replace(`${KIT_ACCESS_FT} ft`, '')).not.toMatch(/\d/); // the largest piece's size is still an open question
+    expect(blob).not.toMatch(/—|–/);
   });
 });
