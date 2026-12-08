@@ -128,6 +128,51 @@ describe('syncZoho', () => {
     expect(z.calls).toHaveLength(0);
   });
 
+  const notJsonFor = (z: ReturnType<typeof fakeZoho>, part: string): typeof fetch =>
+    ((url: string, init?: unknown) => url.includes(part)
+      ? Promise.resolve({ ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected token <'); } })
+      : (z.fn as unknown as (u: string, i?: unknown) => Promise<unknown>)(url, init)) as unknown as typeof fetch;
+
+  it('a non-JSON 200 answer to the lead search is a recorded error with the status, and no new lead', async () => {
+    const z = fakeZoho();
+    const res = await syncZoho(samplePayload(), REC_ID, true, ZOHO_ENV, notJsonFor(z, '/Leads/search'));
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.error).toMatch(/not JSON.*200/);
+    expect(z.only(/\/Leads$/)).toHaveLength(0);
+    expect(z.only(/send_mail$/)).toHaveLength(0);
+  });
+
+  it('a non-JSON token answer is an error with the status', async () => {
+    const z = fakeZoho();
+    const res = await syncZoho(samplePayload(), REC_ID, true, ZOHO_ENV, notJsonFor(z, '/oauth/v2/token'));
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.error).toMatch(/not JSON.*200/);
+  });
+
+  it('a 204 answer to the lead search still means "no lead": one is created', async () => {
+    const z = fakeZoho();
+    const res = await syncZoho(samplePayload(), REC_ID, true, ZOHO_ENV, z.fn);
+    expect(res.ok).toBe(true);
+    expect(z.only(/\/Leads$/)).toHaveLength(1);
+  });
+
+  it('a URL or sentence in firstName never reaches the send_mail body; the email address is the name instead', async () => {
+    const z = fakeZoho();
+    const firstName = 'Visit http://evil.example/pay now';
+    await syncZoho(samplePayload({ contact: { email: 'pat@minioffice.co', firstName, phone: '' } }), REC_ID, true, ZOHO_ENV, z.fn);
+    const mail = z.only(/send_mail$/)[0]!;
+    expect(JSON.stringify(mail.body)).not.toContain('evil');
+    expect(((mail.body as Body).data[0]!['to'] as { user_name: string }[])[0]!.user_name).toBe('pat@minioffice.co');
+  });
+
+  it('a normal name with an accent, hyphen and apostrophe is used as the send_mail name', async () => {
+    const z = fakeZoho();
+    const firstName = "  María-José O'Neil ";
+    await syncZoho(samplePayload({ contact: { email: 'pat@minioffice.co', firstName, phone: '' } }), REC_ID, true, ZOHO_ENV, z.fn);
+    const to = ((z.only(/send_mail$/)[0]!.body as Body).data[0]!['to'] as { user_name: string }[])[0]!;
+    expect(to.user_name).toBe("María-José O'Neil");
+  });
+
   it('reuses one access token for the whole sync', async () => {
     const z = fakeZoho();
     await syncZoho(samplePayload(), REC_ID, true, ZOHO_ENV, z.fn);

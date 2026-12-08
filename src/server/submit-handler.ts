@@ -30,7 +30,7 @@ function airtableMessage(json: unknown): string {
 // logged and appended to the record's Cost Notes so sales sees it; it never turns the save into an error.
 async function syncZohoAndRecord(
   payload: SubmissionPayload,
-  email: string,
+  contact: SubmissionPayload['contact'],
   recordId: string,
   isCreate: boolean,
   costNotes: FieldValue | undefined,
@@ -38,7 +38,7 @@ async function syncZohoAndRecord(
   env: SubmitEnv,
   fetchFn: typeof fetch,
 ): Promise<void> {
-  const result = await syncZoho({ ...payload, contact: { ...payload.contact, email } }, recordId, isCreate, env, fetchFn);
+  const result = await syncZoho({ ...payload, contact }, recordId, isCreate, env, fetchFn);
   if (result.ok) return;
   console.error('Zoho sync failed:', result.error);
   const existing = typeof costNotes === 'string' && costNotes !== '' ? `${costNotes}
@@ -53,6 +53,37 @@ async function syncZohoAndRecord(
   } catch (err) {
     console.error(`Could not record the Zoho error on ${recordId}:`, err);
   }
+}
+
+type AirtableRead = { json: unknown } | { response: SubmitResponse };
+
+// An Airtable answer that is not JSON (an HTML 502 page, say) or not ok becomes the response to send back.
+async function readAirtable(res: Response): Promise<AirtableRead> {
+  let json: unknown;
+  try {
+    json = await res.json();
+  } catch (err) {
+    if (!(err instanceof SyntaxError)) throw err;
+    console.error(`Airtable returned a body that is not JSON (status ${res.status})`);
+    return { response: reply(res.ok ? 502 : res.status, { error: `Airtable returned an unexpected response (status ${res.status})` }) };
+  }
+  if (!res.ok) {
+    console.error('Airtable error:', json);
+    return { response: reply(res.status, { error: airtableMessage(json) }) };
+  }
+  return { json };
+}
+
+// On an update the record's own contact details are used for Zoho, never the ones in the request.
+function storedContact(json: unknown, recordId: string): SubmissionPayload['contact'] | SubmitResponse {
+  const fields = (json as { fields?: Record<string, unknown> } | null)?.fields ?? {};
+  const email = fields['Email'];
+  if (typeof email !== 'string' || !EMAIL_RE.test(email.trim())) {
+    console.error(`Airtable record ${recordId} has no valid email`);
+    return reply(502, { error: 'The saved plan has no valid email' });
+  }
+  const text = (v: unknown): string => (typeof v === 'string' ? v : '');
+  return { email: email.trim(), firstName: text(fields['First Name']), phone: text(fields['Phone']) };
 }
 
 export async function handleSubmit(
@@ -104,27 +135,27 @@ export async function handleSubmit(
   }
 
   try {
+    let contact: SubmissionPayload['contact'] = { ...payload.contact, email: email.trim() };
+    if (!isCreate) {
+      const got = await readAirtable(await fetchFn(`${TABLE_URL}/${payload.recordId}`, {
+        method: 'GET',
+        headers: { 'Authorization': `Bearer ${pat}` },
+      }));
+      if ('response' in got) return got.response;
+      const stored = storedContact(got.json, payload.recordId!);
+      if ('status' in stored) return stored;
+      contact = stored;
+    }
+
     const res = await fetchFn(isCreate ? TABLE_URL : `${TABLE_URL}/${payload.recordId}`, {
       method: isCreate ? 'POST' : 'PATCH',
       headers: { 'Authorization': `Bearer ${pat}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ fields, typecast: true }),
     });
-    let json: unknown;
-    try {
-      json = await res.json();
-    } catch (err) {
-      // An HTML error page (a 502 from a proxy, say) is not JSON and has no Airtable message in it.
-      if (!(err instanceof SyntaxError)) throw err;
-      console.error(`Airtable returned a body that is not JSON (status ${res.status})`);
-      return reply(res.ok ? 502 : res.status, { error: `Airtable returned an unexpected response (status ${res.status})` });
-    }
-
-    if (!res.ok) {
-      console.error('Airtable error:', json);
-      return reply(res.status, { error: airtableMessage(json) });
-    }
-    const recordId = (json as { id: string }).id;
-    await syncZohoAndRecord(payload, email.trim(), recordId, isCreate, fields['Cost Notes'], pat, env, fetchFn);
+    const saved = await readAirtable(res);
+    if ('response' in saved) return saved.response;
+    const recordId = (saved.json as { id: string }).id;
+    await syncZohoAndRecord(payload, contact, recordId, isCreate, fields['Cost Notes'], pat, env, fetchFn);
     return reply(200, { id: recordId });
   } catch (err) {
     console.error('Fetch error:', err);

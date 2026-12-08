@@ -42,8 +42,9 @@ function payload(overrides: Partial<SubmissionPayload> = {}): SubmissionPayload 
   };
 }
 
-function okResponse(id = REC_ID) {
-  return { ok: true, status: 200, json: async () => ({ id }) };
+function okResponse(id = REC_ID, stored: Record<string, string> = {}) {
+  const fields = { 'Email': 'pat@example.com', 'First Name': 'Pat', 'Phone': '555-0100', ...stored };
+  return { ok: true, status: 200, json: async () => ({ id, fields }) };
 }
 
 describe('submit handler', () => {
@@ -93,8 +94,11 @@ describe('submit handler', () => {
     const res = await post(payload({ recordId: REC_ID, ctaHistory: ['design', 'talk'] }));
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ id: REC_ID });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0];
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const [getUrl, getInit] = fetchMock.mock.calls[0];
+    expect(getUrl).toBe(`${TABLE_URL}/${REC_ID}`);
+    expect(getInit.method).toBe('GET');
+    const [url, init] = fetchMock.mock.calls[1];
     expect(url).toBe(`${TABLE_URL}/${REC_ID}`);
     expect(init.method).toBe('PATCH');
     const sent = JSON.parse(init.body);
@@ -121,6 +125,43 @@ describe('submit handler', () => {
     expect(res.status).toBe(200);
     expect(zoho.only(/\/Leads\/old9\/Notes$/)).toHaveLength(1);
     expect(zoho.only(/send_mail$/)).toHaveLength(0);
+  });
+
+  it('an update with a different contact.email PATCHes no contact fields and searches Zoho by the stored email', async () => {
+    fetchMock.mockResolvedValue(okResponse());
+    zoho = fakeZoho({ existingLeadId: 'old9' });
+    const p = payload({ recordId: REC_ID });
+    const res = await post({ ...p, contact: { email: 'attacker@evil.example', firstName: 'Mallory', phone: '999' } });
+    expect(res.status).toBe(200);
+    const patch = fetchMock.mock.calls.find(([, init]) => init.method === 'PATCH')!;
+    const fields = JSON.parse(patch[1].body).fields as Record<string, unknown>;
+    for (const name of ['Email', 'First Name', 'Phone']) expect(fields).not.toHaveProperty(name);
+    expect(fields['Buttons Clicked']).toBe('design');
+    const search = zoho.only(/Leads\/search/)[0]!.url;
+    expect(search).toContain('email=pat%40example.com');
+    expect(search).not.toContain('evil');
+  });
+
+  it('an update whose Airtable read fails returns that error and changes nothing', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 404, json: async () => ({ error: { message: 'Record not found' } }) });
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await post(payload({ recordId: REC_ID }));
+    expect(res.status).toBe(404);
+    expect((res.body as { error: string }).error).toContain('Record not found');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][1].method).toBe('GET');
+    expect(zoho.calls).toHaveLength(0);
+    errorLog.mockRestore();
+  });
+
+  it('an update whose stored record has no valid email is an error, not a fallback to the payload', async () => {
+    fetchMock.mockResolvedValue(okResponse(REC_ID, { Email: '' }));
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await post(payload({ recordId: REC_ID }));
+    expect(res.status).toBe(502);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(zoho.calls).toHaveLength(0);
+    errorLog.mockRestore();
   });
 
   it('test mode with pat@example.com: lead created, no email', async () => {
@@ -341,6 +382,13 @@ describe('buildFields', () => {
     const r = readableFor({ mustGetRight: '   \n ', accessNotes: '  \t ' });
     expect(r.answers).toBe('');
     expect(r.toCheck).toBe('');
+  });
+
+  it('leaves out the contact fields on update, and keeps them on create', () => {
+    const update = buildFields(payload(), false);
+    for (const name of ['Email', 'First Name', 'Phone']) expect(update).not.toHaveProperty(name);
+    expect(update['Buttons Clicked']).toBe('design');
+    for (const name of ['Email', 'First Name', 'Phone']) expect(buildFields(payload(), true)).toHaveProperty(name);
   });
 
   it('leaves out Submission Date on update', () => {

@@ -39,13 +39,43 @@ describe('planEmail', () => {
     expect(mail.subject + mail.html + mail.text).not.toContain('—');
   });
 
-  it('escapes the first name', () => {
+  it('drops a first name with markup instead of printing it', () => {
     const evil = planEmail(samplePayload({ recordId: REC_ID, contact: { email: 'a@b.co', firstName: '<b>x</b>', phone: '' } }), SITE);
     expect(evil.html).not.toContain('<b>x</b>');
-    expect(evil.html).toContain('&lt;b&gt;x&lt;/b&gt;');
+    expect(evil.html).toContain('<p>Hi there,</p>');
   });
 
   it('throws without a record id', () => {
     expect(() => planEmail(samplePayload(), SITE)).toThrow(/record id/);
+  });
+});
+
+describe('planEmail greeting', () => {
+  const withName = (firstName: string) => planEmail(
+    samplePayload({ recordId: REC_ID, contact: { email: 'pat@minioffice.co', firstName, phone: '' } }), SITE,
+  );
+
+  it('greets a normal name, with accents, hyphen and apostrophe, as typed (trimmed)', () => {
+    const m = withName("  María-José O'Neil ");
+    expect(m.text.startsWith("Hi María-José O'Neil,")).toBe(true);
+    expect(m.html).toContain("<p>Hi María-José O'Neil,</p>");
+  });
+
+  it.each([
+    'Click http://evil.example/pay now',
+    'Pat, your account is locked: call 555-0100',
+    '<b>Pat</b>',
+    'A'.repeat(41),
+    '',
+    '   ',
+  ])('greets "Hi there," and never prints the unsafe name %j', (name) => {
+    const m = withName(name);
+    expect(m.text.startsWith('Hi there,')).toBe(true);
+    expect(m.html).toContain('<p>Hi there,</p>');
+    for (const part of [m.subject, m.html, m.text]) {
+      expect(part).not.toContain('evil');
+      expect(part).not.toContain('locked');
+      expect(part).not.toContain('<b>');
+    }
   });
 });

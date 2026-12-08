@@ -44,9 +44,6 @@ export function buildFields(
 
   const now = new Date().toISOString();
   const fields: Record<string, FieldValue> = {
-    'Email': p.contact.email,
-    'First Name': p.contact.firstName ?? '',
-    'Phone': p.contact.phone ?? '',
     'Last Updated': now,
     'Buttons Clicked': p.ctaHistory.join(', '),
 
@@ -71,7 +68,14 @@ export function buildFields(
     'Assessment Version': 'v4',
   };
 
-  if (isCreate) fields['Submission Date'] = now;
+  if (isCreate) {
+    fields['Submission Date'] = now;
+    // Contact details are written on create only. The record id travels in links and forwarded emails, so
+    // whoever holds it must not be able to change whose record it is. A rep changes contact details by hand.
+    fields['Email'] = p.contact.email;
+    fields['First Name'] = p.contact.firstName ?? '';
+    fields['Phone'] = p.contact.phone ?? '';
+  }
 
   // A field that no longer applies is cleared on an update, so an earlier save's figure doesn't
   // linger in the record. A new record simply leaves it out.

@@ -3,7 +3,7 @@
 // findLeadByEmail, createLead, addNote), plus sendPlanEmail. No retries.
 import { MODELS } from '../assessment/core/data';
 import type { SubmissionPayload } from './airtable-fields';
-import { planEmail } from './plan-email';
+import { planEmail, safeFirstName } from './plan-email';
 import {
   ownerId, testModeAllows, zohoConfig, zohoMode, type ZohoConfig, type ZohoEnv,
 } from './zoho-config';
@@ -16,6 +16,16 @@ export function resetZohoTokenCache(): void {
   cached = null;
 }
 
+/** A body that should be JSON but is not (an HTML error page, an empty 200) is an error with the status, never `{}`. */
+async function readJson(r: Response, what: string): Promise<Json> {
+  try {
+    return (await r.json()) as Json;
+  } catch (err) {
+    if (!(err instanceof SyntaxError)) throw err;
+    throw new Error(`Zoho ${what} answered with a body that is not JSON (status ${r.status})`);
+  }
+}
+
 async function token(cfg: ZohoConfig, fetchFn: typeof fetch): Promise<string> {
   const key = `${cfg.accountsUrl}|${cfg.clientId}|${cfg.refreshToken}`;
   if (cached && cached.key === key && Date.now() < cached.exp) return cached.token;
@@ -23,7 +33,7 @@ async function token(cfg: ZohoConfig, fetchFn: typeof fetch): Promise<string> {
     refresh_token: cfg.refreshToken, client_id: cfg.clientId, client_secret: cfg.clientSecret, grant_type: 'refresh_token',
   });
   const r = await fetchFn(`${cfg.accountsUrl}/oauth/v2/token`, { method: 'POST', body });
-  const j = (await r.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; error?: string };
+  const j = (await readJson(r, 'POST /oauth/v2/token')) as { access_token?: string; expires_in?: number; error?: string };
   if (!j.access_token) throw new Error(`Zoho auth failed: ${j.error ?? r.status}`);
   cached = { key, token: j.access_token, exp: Date.now() + ((j.expires_in ?? 3600) - 120) * 1000 };
   return cached.token;
@@ -39,7 +49,7 @@ async function call(cfg: ZohoConfig, fetchFn: typeof fetch, method: string, path
     body: payload ? JSON.stringify(payload) : undefined,
   });
   if (r.status === 204) return {};
-  const j = (await r.json().catch(() => ({}))) as Json;
+  const j = await readJson(r, `${method} ${path.split('?')[0]}`);
   if (!r.ok) throw new Error(`Zoho ${method} ${path.split('?')[0]} failed: ${r.status} ${JSON.stringify(j).slice(0, 300)}`);
   return j;
 }
@@ -142,7 +152,7 @@ export async function syncZoho(
       const mail = planEmail({ ...p, recordId }, env.SITE_URL!);
       await sendPlanEmail(cfg, fetchFn, leadId, {
         fromEmail: env.ZOHO_MAIL_FROM_EMAIL!, fromName: env.ZOHO_MAIL_FROM_NAME!,
-        toEmail: email, toName: p.contact.firstName.trim() || email,
+        toEmail: email, toName: safeFirstName(p.contact.firstName) ?? email,
         subject: mail.subject, html: mail.html,
       });
     }

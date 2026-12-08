@@ -13,6 +13,17 @@ const SHEETS_TITLE = 'Sheets for your contractor';
 const CONTINUE_LABEL = 'Continue to your quote';
 const OUTRO = "This plan is a starting point. We'll go over the details with you.";
 
+// The first name comes from an open form and ends up in an email Mini·O sends, so only a plain name is used:
+// letters, spaces, apostrophe, hyphen and period, 40 characters at most. Anything else is not used at all.
+const SAFE_NAME_RE = /^[\p{L} '\-.]{1,40}$/u;
+
+/** The trimmed first name when it is a plain name, otherwise null. Used in the greeting and as the send_mail name. */
+export function safeFirstName(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const name = raw.trim();
+  return SAFE_NAME_RE.test(name) ? name : null;
+}
+
 function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -36,7 +47,8 @@ export function planEmail(p: SubmissionPayload, siteUrl: string): { subject: str
   const sheets = steps.flatMap((s) => (s.link ? [{ label: s.link.label, href: `${base}/${s.link.href}` }] : []));
   const lead = leadTimeLine(p);
   const next = handoffUrl(PERMIT_GUIDE_URL, p.recordId, rec.model, p.answers);
-  const greeting = p.contact.firstName.trim() ? `Hi ${p.contact.firstName.trim()},` : 'Hi,';
+  const name = safeFirstName(p.contact.firstName);
+  const greeting = name ? `Hi ${name},` : 'Hi there,';
   const head = headline(rec);
 
   const text = [
