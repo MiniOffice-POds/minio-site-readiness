@@ -5,6 +5,8 @@ import type { SubmissionPayload } from '../../src/server/airtable-fields';
 import { priceRecommendation } from '../../src/assessment/core/pricing';
 import { lookupLocation } from '../../src/assessment/core/location';
 import type { Recommendation } from '../../src/assessment/core/types';
+import { fakeZoho, isZohoUrl, ZOHO_ENV } from './payload-fixture';
+import { resetZohoTokenCache } from '../../src/server/zoho';
 import { buildReadable } from '../../src/assessment/ui/print';
 import { questionCopy } from '../../src/assessment/ui/questions-copy';
 
@@ -53,6 +55,8 @@ describe('submit handler', () => {
     fetchMock = vi.fn();
     globalThis.fetch = fetchMock as unknown as typeof fetch;
     process.env.AIRTABLE_PAT = 'test-pat';
+    zoho = fakeZoho();
+    resetZohoTokenCache();
   });
 
   afterEach(() => {
@@ -61,8 +65,12 @@ describe('submit handler', () => {
     else process.env.AIRTABLE_PAT = realPat;
   });
 
+  // Zoho calls go to a fake Zoho; every other call goes to fetchMock (Airtable).
+  let zoho = fakeZoho();
+  const routed = ((url: string, init?: unknown) =>
+    isZohoUrl(url) ? (zoho.fn as unknown as (u: string, i?: unknown) => unknown)(url, init) : globalThis.fetch(url, init as RequestInit)) as unknown as typeof fetch;
   const call = (req: { method: string; body: string | null }) =>
-    handleSubmit(req, { AIRTABLE_PAT: process.env.AIRTABLE_PAT }, globalThis.fetch);
+    handleSubmit(req, { AIRTABLE_PAT: process.env.AIRTABLE_PAT, ...ZOHO_ENV }, routed);
   const post = (body: unknown) => call({ method: 'POST', body: JSON.stringify(body) });
 
   it('creates a record', async () => {
@@ -92,6 +100,63 @@ describe('submit handler', () => {
     const sent = JSON.parse(init.body);
     expect(sent.fields).not.toHaveProperty('Submission Date');
     expect(sent.fields['Buttons Clicked']).toBe('design, talk');
+  });
+
+  it('syncs Zoho after the save: lead, note and the plan email with the new record id', async () => {
+    fetchMock.mockResolvedValue(okResponse());
+    const res = await post(payload({ contact: { email: 'pat@minioffice.co', firstName: 'Pat', phone: '' } }));
+    expect(res.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(zoho.only(/\/Leads$/)).toHaveLength(1);
+    expect(zoho.only(/\/Notes$/)).toHaveLength(1);
+    const mails = zoho.only(/send_mail$/);
+    expect(mails).toHaveLength(1);
+    expect(JSON.stringify(mails[0]!.body)).toContain(`rid=${REC_ID}`);
+  });
+
+  it('an update adds a note to the Zoho lead and sends no email', async () => {
+    fetchMock.mockResolvedValue(okResponse());
+    zoho = fakeZoho({ existingLeadId: 'old9' });
+    const res = await post(payload({ recordId: REC_ID }));
+    expect(res.status).toBe(200);
+    expect(zoho.only(/\/Leads\/old9\/Notes$/)).toHaveLength(1);
+    expect(zoho.only(/send_mail$/)).toHaveLength(0);
+  });
+
+  it('test mode with pat@example.com: lead created, no email', async () => {
+    fetchMock.mockResolvedValue(okResponse());
+    const res = await post(payload());
+    expect(res.status).toBe(200);
+    expect(zoho.only(/\/Leads$/)).toHaveLength(1);
+    expect(zoho.only(/send_mail$/)).toHaveLength(0);
+  });
+
+  it('a Zoho 500 still returns 200 with the id, and appends the error to Cost Notes', async () => {
+    fetchMock.mockResolvedValue(okResponse());
+    zoho = fakeZoho({ fail: 'create' });
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await post(payload());
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ id: REC_ID });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const [url, init] = fetchMock.mock.calls[1];
+    expect(url).toBe(`${TABLE_URL}/${REC_ID}`);
+    expect(init.method).toBe('PATCH');
+    const costNotes = JSON.parse(init.body).fields['Cost Notes'] as string;
+    expect(costNotes).toContain('Estimate only');
+    expect(costNotes).toMatch(/Zoho error: .*500.*boom/);
+    expect(errorLog).toHaveBeenCalled();
+    errorLog.mockRestore();
+  });
+
+  it('a Zoho failure whose record update also fails is logged, and the client still gets 200', async () => {
+    fetchMock.mockResolvedValueOnce(okResponse()).mockResolvedValueOnce({ ok: false, status: 422, json: async () => ({ error: { message: 'nope' } }) });
+    zoho = fakeZoho({ fail: 'create' });
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await post(payload());
+    expect(res.status).toBe(200);
+    expect(errorLog.mock.calls.flat().join(' ')).toContain('Could not record the Zoho error');
+    errorLog.mockRestore();
   });
 
   it('rejects a bad record id', async () => {

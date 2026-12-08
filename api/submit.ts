@@ -18,7 +18,20 @@ function rawBody(body: unknown): string | null {
 export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {
   const result = await handleSubmit(
     { method: req.method ?? '', body: rawBody(req.body) },
-    { AIRTABLE_PAT: process.env.AIRTABLE_PAT },
+    {
+      AIRTABLE_PAT: process.env.AIRTABLE_PAT,
+      ZOHO_CLIENT_ID: process.env.ZOHO_CLIENT_ID,
+      ZOHO_CLIENT_SECRET: process.env.ZOHO_CLIENT_SECRET,
+      ZOHO_REFRESH_TOKEN: process.env.ZOHO_REFRESH_TOKEN,
+      ZOHO_MODE: process.env.ZOHO_MODE,
+      TEST_ALLOWED_EMAILS: process.env.TEST_ALLOWED_EMAILS,
+      ZOHO_MAIL_FROM_EMAIL: process.env.ZOHO_MAIL_FROM_EMAIL,
+      ZOHO_MAIL_FROM_NAME: process.env.ZOHO_MAIL_FROM_NAME,
+      SITE_URL: process.env.SITE_URL,
+      ZOHO_ACCOUNTS_URL: process.env.ZOHO_ACCOUNTS_URL,
+      ZOHO_API_DOMAIN: process.env.ZOHO_API_DOMAIN,
+      ZOHO_API_VERSION: process.env.ZOHO_API_VERSION,
+    },
     fetch,
   );
   res.setHeader('Access-Control-Allow-Origin', '*');

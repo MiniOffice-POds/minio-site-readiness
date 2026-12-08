@@ -3,6 +3,8 @@
 // No recordId: creates one Airtable record. With recordId: updates that record.
 import { buildFields, RECORD_ID_RE, type FieldValue } from './airtable-fields';
 import type { SubmissionPayload } from './airtable-fields';
+import { syncZoho } from './zoho';
+import type { ZohoEnv } from './zoho-config';
 
 const BASE_ID = 'appj87SHEgZafCMC2';
 const TABLE = 'Submissions';
@@ -11,7 +13,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export interface SubmitRequest { method: string; body: string | null }
 export interface SubmitResponse { status: number; body: unknown }
-export interface SubmitEnv { AIRTABLE_PAT?: string }
+export interface SubmitEnv extends ZohoEnv { AIRTABLE_PAT?: string }
 
 function reply(status: number, body: unknown): SubmitResponse {
   return { status, body };
@@ -22,6 +24,35 @@ function airtableMessage(json: unknown): string {
   if (typeof error === 'string') return error;
   const message = (error as { message?: unknown } | undefined)?.message;
   return typeof message === 'string' ? message : 'Airtable error';
+}
+
+// The Airtable save has already succeeded and decides the client's result. A Zoho failure (spec 14.8) is
+// logged and appended to the record's Cost Notes so sales sees it; it never turns the save into an error.
+async function syncZohoAndRecord(
+  payload: SubmissionPayload,
+  email: string,
+  recordId: string,
+  isCreate: boolean,
+  costNotes: FieldValue | undefined,
+  pat: string,
+  env: SubmitEnv,
+  fetchFn: typeof fetch,
+): Promise<void> {
+  const result = await syncZoho({ ...payload, contact: { ...payload.contact, email } }, recordId, isCreate, env, fetchFn);
+  if (result.ok) return;
+  console.error('Zoho sync failed:', result.error);
+  const existing = typeof costNotes === 'string' && costNotes !== '' ? `${costNotes}
+` : '';
+  try {
+    const res = await fetchFn(`${TABLE_URL}/${recordId}`, {
+      method: 'PATCH',
+      headers: { 'Authorization': `Bearer ${pat}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields: { 'Cost Notes': `${existing}Zoho error: ${result.error}` }, typecast: true }),
+    });
+    if (!res.ok) console.error(`Could not record the Zoho error on ${recordId} (Airtable status ${res.status})`);
+  } catch (err) {
+    console.error(`Could not record the Zoho error on ${recordId}:`, err);
+  }
 }
 
 export async function handleSubmit(
@@ -92,7 +123,9 @@ export async function handleSubmit(
       console.error('Airtable error:', json);
       return reply(res.status, { error: airtableMessage(json) });
     }
-    return reply(200, { id: (json as { id: string }).id });
+    const recordId = (json as { id: string }).id;
+    await syncZohoAndRecord(payload, email.trim(), recordId, isCreate, fields['Cost Notes'], pat, env, fetchFn);
+    return reply(200, { id: recordId });
   } catch (err) {
     console.error('Fetch error:', err);
     return reply(500, { error: err instanceof Error ? err.message : String(err) });
