@@ -11,6 +11,11 @@ import {
 import { planSteps } from './plan-copy';
 import { questionCopy } from './questions-copy';
 
+/** Free text as the client typed it, trimmed, with every run of whitespace turned into one space. '' means nothing typed. */
+function tidy(text: string | undefined): string {
+  return (text ?? '').replace(/\s+/g, ' ').trim();
+}
+
 export interface PrintView {
   rec: Recommendation;
   cost: CostSummary;
@@ -32,6 +37,10 @@ function lineText(line: CostLine): string {
   return `${LINE_LABEL[line.id]}: ${rangeText(line.low, line.high, line.andUp)}${line.reference ? ' (reference)' : ''}`;
 }
 
+const PHOTO_ANSWER_TEXT: Record<NonNullable<Answers['photos']>, string> = {
+  willSend: 'will send some', skip: 'skipped',
+};
+
 /** One "Question title: answer label" line for each answered question that is on screen. */
 function answerLines(answers: Answers, rec: Recommendation): string[] {
   const lines: string[] = [];
@@ -40,13 +49,14 @@ function answerLines(answers: Answers, rec: Recommendation): string[] {
     if (value === undefined) continue;
     const copy = questionCopy(id, rec.model);
     const isText = id === 'zip' || copy.kind === 'text';
-    if (copy.kind === 'text' && value === '') continue; // skipped
+    const typed = copy.kind === 'text' ? tidy(String(value)) : '';
+    if (copy.kind === 'text' && typed === '') continue; // skipped, or only spaces
     const labelOf = (v: string): string => {
       const label = copy.options.find((o) => o.value === v)?.label;
       if (label === undefined) throw new Error(`No answer label for ${id} = ${v}`);
       return label;
     };
-    const answer = Array.isArray(value) ? value.map(labelOf).join(', ') : isText ? value : labelOf(value);
+    const answer = Array.isArray(value) ? value.map(labelOf).join(', ') : copy.kind === 'text' ? typed : isText ? value : labelOf(value);
     lines.push(`${copy.title}: ${answer}`);
   }
   return lines;
@@ -55,9 +65,9 @@ function answerLines(answers: Answers, rec: Recommendation): string[] {
 /** The rep list: the checks, then the client's own words when they typed some (spec 5.2). */
 function repLines(answers: Answers, rec: Recommendation): string[] {
   const lines = rec.toCheck.map(toCheckText);
-  const typed = answers.mustGetRight?.trim();
+  const typed = tidy(answers.mustGetRight);
   if (typed) lines.push(`One thing to get right: "${typed}"`);
-  const access = answers.accessNotes?.trim();
+  const access = tidy(answers.accessNotes);
   // Only while the question is still asked: a stale note must not survive a change to truckAccess 'yes'.
   if (access && visibleQuestions(answers).includes('accessNotes')) lines.push(`Access note: "${access}"`);
   return lines;
@@ -71,8 +81,11 @@ export function buildReadable(view: PrintView): SubmissionPayload['readable'] {
     notes.push(...cost.side.map(sideItemText));
     notes.push(...cost.lines.filter((l) => l.reference).map(lineText));
   }
+  // The photo request is not a question, so it is added after them. It is for the rep only: the client's printout leaves it out.
+  const answerList = answerLines(answers, rec);
+  if (answers.photos !== undefined) answerList.push(`Photos or video: ${PHOTO_ANSWER_TEXT[answers.photos]}`);
   return {
-    answers: answerLines(answers, rec).join('\n'),
+    answers: answerList.join('\n'),
     toCheck: repLines(answers, rec).join('\n'),
     costNotes: notes.join('\n'),
     method: pills.delivery,

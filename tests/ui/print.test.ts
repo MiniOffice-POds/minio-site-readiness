@@ -58,11 +58,14 @@ describe('buildReadable', () => {
     }
   });
 
-  it('is not changed by the photo answer, which is not a question', () => {
+  it('adds only an answers line for the photo answer, which is not a question', () => {
     const base: Answers = { truckAccess: 'unsure' };
     const without = buildReadable(view(base));
     for (const photos of ['willSend', 'skip'] as const) {
-      expect(buildReadable(view({ ...base, photos }))).toEqual(without);
+      const withPhotos = buildReadable(view({ ...base, photos }));
+      expect(withPhotos.toCheck).toEqual(without.toCheck);
+      expect(withPhotos.answers.startsWith(without.answers)).toBe(true);
+      expect(withPhotos.answers).toContain('Photos or video');
       expect(visibleQuestions({ ...base, photos })).toEqual(visibleQuestions(base));
       expect(recommend(snapshot, { ...base, photos }).toCheck).toEqual(recommend(snapshot, base).toCheck);
     }

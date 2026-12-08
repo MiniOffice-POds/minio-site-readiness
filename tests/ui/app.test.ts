@@ -220,8 +220,48 @@ describe('createApp', () => {
     expect(sent.recordId).toBeUndefined();
     expect(sent.contact.email).toBe('sam@example.com');
     expect(sent.ctaHistory).toEqual(['design']);
-    expect(navigate).toHaveBeenCalledWith('https://minioffice.co/quote');
+    expect(navigate).toHaveBeenCalledTimes(1);
+    const url = new URL(navigate.mock.calls[0]![0] as string);
+    expect(url.origin + url.pathname).toBe('https://minio-permit-guide.vercel.app/');
+    expect(url.searchParams.get('from')).toBe('readiness');
+    expect(url.searchParams.get('rid')).toBe(REC_ID);
+    expect(url.searchParams.get('model')).toBe('Sixteen');
+    expect(url.href).not.toContain('sam');
+    expect(url.href).not.toContain('example.com');
     expect(JSON.parse(storage.getItem(STORAGE_KEY)!).recordId).toBe(REC_ID);
+  });
+
+  it('the handoff link follows a model switch and carries the answers', async () => {
+    const { root, app, navigate } = setup();
+    app.start(snapshot);
+    choose(root, 'budget', 'over');
+    button(root.querySelector<HTMLElement>('.mo-q')!, 'Switch to the Twelve').click();
+    root.dispatchEvent(new CustomEvent('minio:answer', { detail: { id: 'zip', value: '98101' }, bubbles: true }));
+    skipToPlan(root);
+    planButton(root, 'Get my quote').click();
+    fillLeadForm(root, 'sam@example.com');
+    await flush();
+    const url = new URL(navigate.mock.calls[0]![0] as string);
+    expect(url.searchParams.get('model')).toBe('Twelve');
+    expect(url.searchParams.get('zip')).toBe('98101');
+  });
+
+  it('a later Get my quote after restore() updates the record and hands off with the stored id', async () => {
+    const first = setup();
+    first.app.start(snapshot);
+    skipToPlan(first.root);
+    planButton(first.root, "Let's talk").click();
+    fillLeadForm(first.root, 'sam@example.com');
+    await flush();
+
+    const second = setup({ storage: first.storage });
+    second.app.restore();
+    planButton(second.root, 'Get my quote').click();
+    await flush();
+    expect(second.fetchFn).toHaveBeenCalledTimes(1);
+    expect(body(second.fetchFn).recordId).toBe(REC_ID);
+    expect(body(second.fetchFn).ctaHistory).toEqual(['talk', 'design']);
+    expect(new URL(second.navigate.mock.calls[0]![0] as string).searchParams.get('rid')).toBe(REC_ID);
   });
 
   it('keeps the record id when start() runs while a submit is in flight', async () => {
@@ -300,7 +340,7 @@ describe('createApp', () => {
     await flush();
     expect(fetchFn).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate).toHaveBeenCalledWith('https://minioffice.co/quote');
+    expect(new URL(navigate.mock.calls[0]![0] as string).searchParams.get('rid')).toBe(REC_ID);
   });
 
   it('failure shows the server message, Try again and Continue without saving', async () => {
@@ -318,7 +358,19 @@ describe('createApp', () => {
     button(root, 'Try again').click();
     await flush();
     expect(fetchFn).toHaveBeenCalledTimes(2);
-    expect(navigate).toHaveBeenCalledWith('https://minioffice.co/quote');
+    expect(new URL(navigate.mock.calls[0]![0] as string).searchParams.get('rid')).toBe(REC_ID);
+  });
+
+  it('Continue without saving a quote request opens the Permit Guide with no record id', async () => {
+    const fetchFn = vi.fn(async () => reply(422, { error: 'Nope' })) as unknown as typeof fetch;
+    const { root, app, navigate } = setup({ fetchFn });
+    app.start(snapshot);
+    skipToPlan(root);
+    planButton(root, 'Get my quote').click();
+    fillLeadForm(root, 'sam@example.com');
+    await flush();
+    button(root, 'Continue without saving').click();
+    expect(navigate).toHaveBeenCalledWith('https://minio-permit-guide.vercel.app/');
   });
 
   it('Continue without saving navigates', async () => {

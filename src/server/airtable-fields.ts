@@ -25,9 +25,6 @@ const POD_USE_LABEL: Record<PodUse, string> = {
 const BATHROOM_LABEL: Record<Recommendation['bathroom'], string> = {
   none: 'None', half: 'Half bath', shower: 'Shower',
 };
-const DOOR_LABEL: Record<Recommendation['door'], string> = {
-  standard: 'Standard', flipped: 'Flipped',
-};
 
 function label<K extends string>(table: Record<K, string>, key: K, what: string): string {
   const value = table[key];
@@ -66,13 +63,12 @@ export function buildFields(
     'Recommended Method': p.readable.method,
     'Base': p.readable.base,
     'Bathroom': label(BATHROOM_LABEL, p.recommendation.bathroom, 'bathroom'),
-    'Door': label(DOOR_LABEL, p.recommendation.door, 'door'),
 
     'Lead Time': p.readable.leadTime,
     'To Check': p.readable.toCheck,
     'Answers': p.readable.answers,
     'Planner Snapshot': JSON.stringify(p.snapshot),
-    'Assessment Version': 'v3',
+    'Assessment Version': 'v4',
   };
 
   if (isCreate) fields['Submission Date'] = now;

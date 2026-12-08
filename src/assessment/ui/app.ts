@@ -3,6 +3,7 @@
 // Storage errors are not caught: if sessionStorage fails the client should see it fail.
 import type { Cta, SubmissionPayload } from '../../server/airtable-fields';
 import { MODELS, MULE_TURN_FT } from '../core/data';
+import { handoffUrl, PERMIT_GUIDE_URL } from '../core/handoff';
 import { lookupLocation } from '../core/location';
 import { leadTime, priceRecommendation } from '../core/pricing';
 import { QUESTION_GROUP, QUESTION_ORDER, visibleQuestions } from '../core/questions';
@@ -25,7 +26,7 @@ export interface AppDeps {
 // Bump the key whenever Answers or the visibility rules change: restore() throws on a hidden current question.
 const STORAGE_KEY = 'minio-assessment-v4';
 const SUBMIT_URL = '/api/submit';
-const CTA_URL = { design: 'https://minioffice.co/quote', talk: 'https://minioffice.co/lets-talk' } as const;
+const TALK_URL = 'https://minioffice.co/lets-talk';
 
 type Step = QuestionId | 'end';
 
@@ -195,7 +196,12 @@ export function createApp(root: HTMLElement, deps: AppDeps) {
     if (cta === 'save') { flow = { kind: 'saved' }; render(true); return; }
     flow = null;
     render(false);
-    deps.navigate(CTA_URL[cta]);
+    if (cta === 'talk') { deps.navigate(TALK_URL); return; }
+    const s = current();
+    // After "Continue without saving" on a first save there is no record id: open the Permit Guide plain.
+    deps.navigate(s.recordId
+      ? handoffUrl(PERMIT_GUIDE_URL, s.recordId, compute(s).rec.model, s.answers)
+      : PERMIT_GUIDE_URL);
   }
 
   async function submit(cta: Cta): Promise<void> {

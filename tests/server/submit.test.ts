@@ -190,8 +190,8 @@ describe('buildFields', () => {
     expect(f['Answers']).toBe('ZIP: 98101');
     expect(JSON.parse(String(f['Planner Snapshot'])).yardW).toBe(40);
     expect(JSON.parse(String(f['Planner Snapshot'])).lot).toEqual({ shape: 'rect' });
-    expect(f['Assessment Version']).toBe('v3');
-    expect(f['Door']).toBe('Standard');
+    expect(f['Assessment Version']).toBe('v4');
+    expect(f).not.toHaveProperty('Door');
     expect(f['Submission Date']).toBeTruthy();
     expect(f['Last Updated']).toBeTruthy();
   });
@@ -225,6 +225,57 @@ describe('buildFields', () => {
     });
     expect(readable.toCheck).not.toContain('Access note');
     expect(readable.answers).not.toContain('x');
+  });
+
+  it('writes Bathroom from the recommendation', () => {
+    const p = payload();
+    expect(buildFields({ ...p, recommendation: { ...p.recommendation, bathroom: 'shower' } }, true)['Bathroom']).toBe('Shower');
+    expect(buildFields(p, true)['Bathroom']).toBe('None');
+  });
+
+  const readableFor = (answers: SubmissionPayload['answers']) => {
+    const p = payload();
+    return buildReadable({ rec: p.recommendation, cost: p.cost, lead: p.lead, location: p.location, answers });
+  };
+
+  it('writes the budget, About you, inside, surface and photo answers into Answers', () => {
+    const lines = readableFor({
+      budget: 'stretch', whoUses: 'family', when: '1to3', otherQuote: 'yes', mustGetRight: 'The door',
+      inside: ['half', 'kitchenette'], existingBase: 'none', groundFlat: 'flat', surface: 'grass', photos: 'willSend',
+    }).answers.split('\n');
+    const copy = (id: 'budget' | 'whoUses' | 'mustGetRight' | 'inside' | 'surface') => questionCopy(id, 'sixteen');
+    expect(lines).toContain(`${copy('budget').title}: It's a stretch`);
+    expect(lines).toContain(`${copy('whoUses').title}: Family or guests`);
+    expect(lines).toContain(`${copy('mustGetRight').title}: The door`);
+    expect(lines).toContain(`${copy('inside').title}: A half bath (toilet and sink), A kitchenette`);
+    expect(lines).toContain(`${copy('surface').title}: ${copy('surface').options.find((o) => o.value === 'grass')!.label}`);
+    expect(lines[lines.length - 1]).toBe('Photos or video: will send some');
+  });
+
+  it('writes the photo answer only when the client made one', () => {
+    expect(readableFor({ zip: '98101' }).answers).not.toContain('Photos');
+    expect(readableFor({ zip: '98101', photos: 'skip' }).answers).toContain('Photos or video: skipped');
+    expect(readableFor({ photos: 'skip' }).toCheck).toBe('');
+  });
+
+  it('writes a typed access note into Answers only while the question is asked', () => {
+    const copy = questionCopy('accessNotes', 'sixteen');
+    expect(readableFor({ truckAccess: 'no', accessNotes: 'Narrow gate' }).answers).toContain(`${copy.title}: Narrow gate`);
+    expect(readableFor({ truckAccess: 'yes', accessNotes: 'Narrow gate' }).answers).not.toContain('Narrow gate');
+  });
+
+  it('trims free text and collapses whitespace runs in the readable answers', () => {
+    const r = readableFor({ truckAccess: 'no', mustGetRight: '  The   door\n\n and  paint ', accessNotes: ' Gate\t is\n narrow  ' });
+    expect(r.answers).toContain(`${questionCopy('mustGetRight', 'sixteen').title}: The door and paint`);
+    expect(r.answers).toContain(`${questionCopy('accessNotes', 'sixteen').title}: Gate is narrow`);
+    expect(r.toCheck).toContain('Access note: "Gate is narrow"');
+    expect(r.toCheck).toContain('One thing to get right: "The door and paint"');
+  });
+
+  it('gives whitespace-only free text no entry', () => {
+    const r = readableFor({ mustGetRight: '   \n ', accessNotes: '  \t ' });
+    expect(r.answers).toBe('');
+    expect(r.toCheck).toBe('');
   });
 
   it('leaves out Submission Date on update', () => {
