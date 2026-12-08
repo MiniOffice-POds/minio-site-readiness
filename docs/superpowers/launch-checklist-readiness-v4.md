@@ -68,6 +68,17 @@ Every new client-facing string is a draft until you read it.
 
 - [ ] Ship `docs/superpowers/plans/2026-12-07-readiness-v4-permit-guide.md` as a PR in `fedserrano96-ai/minio-quoting-tool`. It must be live before the prefill end-to-end check in section 3.
 - [ ] Pushing this branch and opening the PR need your OK (see the rule at the top). Merging to the Permit Guide's main deploys production.
+- [ ] The work is on local branch `readiness-v4-handoff` in the Permit Guide clone (base 08d6a5b, head ea09b0e, not pushed).
+- [ ] Approve the Permit Guide draft copy before it ships:
+  - the banner "Picking up where you left off";
+  - "Step 2 of 2: Design and price your pod";
+  - the new how-text for a building permit on a prebuilt pod;
+  - "30A" / "50A pedestal".
+- [ ] Decide whether "Interior finish after inspection" should still say "once the electrical inspection passes" on pods that now carry a building permit (pricing.js, api/quote.js).
+- [ ] Tell Chris that wet-pod totals moved. A bath or kitchenette no longer forces a kit. The pod stays prebuilt with a building permit, a slab and interior finish. Example: a Sixteen with a 1/2 bath went from $85,512 to $86,327 at ZIP 94110. Pods over 200 sq ft with a bath or kitchenette still go to the kit and are never offered the trailer.
+- [ ] Ask Chris whether a custom pod that must ship as a kit but lands on a prebuilt result should carry the building permit. Today it is charged the electrical permit, and that was already true before this branch.
+- [ ] Set `AIRTABLE_PAT` on the Permit Guide's Vercel project. Use a read-only token for this one base. Without it the name and email prefill returns 502, though the guide still works.
+- [ ] Before go-live, add a rate limit on `/api/handoff`. Either copy `limited()` from `api/quote.js` or add a Vercel firewall rule.
 
 ## 3. Verify on a Vercel preview
 
