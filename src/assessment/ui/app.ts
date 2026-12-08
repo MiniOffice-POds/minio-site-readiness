@@ -6,7 +6,7 @@ import { MODELS, MULE_TURN_FT } from '../core/data';
 import { lookupLocation } from '../core/location';
 import { leadTime, priceRecommendation } from '../core/pricing';
 import { QUESTION_GROUP, QUESTION_ORDER, visibleQuestions } from '../core/questions';
-import { recommend } from '../core/rules';
+import { recommend, minClearance } from '../core/rules';
 import type { Answers, ModelId, PlannerSnapshot, QuestionId } from '../core/types';
 import { renderCard } from './card';
 import { describeChange } from './copy';
@@ -296,6 +296,8 @@ export function createApp(root: HTMLElement, deps: AppDeps) {
   on<void>('minio:dismiss', () => { flow = null; render(true); });
 
   return {
+    /** The planner's clearance toast calls this, so the toast and the plan card can never disagree. */
+    minClearance,
     /** Called when the client leaves the yard planner. Keeps the answers, takes the new snapshot. */
     start(snapshot: PlannerSnapshot): void {
       const stored = load();

@@ -5,7 +5,7 @@ import { recommend } from '../../src/assessment/core/rules';
 import type { Answers, CostLine, CostSummary, Location, PlannerSnapshot, Recommendation } from '../../src/assessment/core/types';
 
 const snapshot: PlannerSnapshot = {
-  model: 'sixteen', rotation: 0, yardW: 40, yardD: 30, podX: 20, podY: 15, podUse: 'office', objects: [],
+  model: 'sixteen', rotation: 0, yardW: 40, yardD: 30, lot: { shape: 'rect' }, podX: 20, podY: 15, podUse: 'office', objects: [],
 };
 
 function rec(overrides: Partial<Recommendation> = {}): Recommendation {

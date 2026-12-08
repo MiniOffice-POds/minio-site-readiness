@@ -7,7 +7,7 @@ import { lookupLocation } from '../../src/assessment/core/location';
 import type { Location, PlannerSnapshot, Recommendation } from '../../src/assessment/core/types';
 
 const snapshot: PlannerSnapshot = {
-  model: 'sixteen', rotation: 0, yardW: 40, yardD: 30, podX: 20, podY: 15, podUse: 'office', objects: [],
+  model: 'sixteen', rotation: 0, yardW: 40, yardD: 30, lot: { shape: 'rect' }, podX: 20, podY: 15, podUse: 'office', objects: [],
 };
 const rec = (o: Partial<Recommendation>): Recommendation => ({ ...recommend(snapshot, {}), ...o });
 

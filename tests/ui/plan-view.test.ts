@@ -12,7 +12,7 @@ import { lookupLocation } from '../../src/assessment/core/location';
 import type { Answers, Location, ModelId, PlannerSnapshot } from '../../src/assessment/core/types';
 
 const snapshot: PlannerSnapshot = {
-  model: 'sixteen', rotation: 0, yardW: 40, yardD: 30, podX: 20, podY: 15, podUse: 'office', objects: [],
+  model: 'sixteen', rotation: 0, yardW: 40, yardD: 30, lot: { shape: 'rect' }, podX: 20, podY: 15, podUse: 'office', objects: [],
 };
 
 const text = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ');

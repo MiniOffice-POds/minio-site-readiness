@@ -24,7 +24,7 @@ function payload(overrides: Partial<SubmissionPayload> = {}): SubmissionPayload 
     contact: { email: 'pat@example.com', firstName: 'Pat', phone: '555-0100' },
     ctaHistory: ['design'],
     snapshot: {
-      model: 'sixteen', rotation: 90, yardW: 40, yardD: 30, podX: 20, podY: 15,
+      model: 'sixteen', rotation: 90, yardW: 40, yardD: 30, lot: { shape: 'rect' }, podX: 20, podY: 15,
       podUse: 'guest', objects: [],
     },
     answers,
@@ -189,6 +189,7 @@ describe('buildFields', () => {
     expect(f['To Check']).toBe('Panel distance');
     expect(f['Answers']).toBe('ZIP: 98101');
     expect(JSON.parse(String(f['Planner Snapshot'])).yardW).toBe(40);
+    expect(JSON.parse(String(f['Planner Snapshot'])).lot).toEqual({ shape: 'rect' });
     expect(f['Assessment Version']).toBe('v3');
     expect(f['Door']).toBe('Standard');
     expect(f['Submission Date']).toBeTruthy();

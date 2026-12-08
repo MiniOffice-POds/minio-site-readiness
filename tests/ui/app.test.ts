@@ -3,11 +3,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createApp } from '../../src/assessment/ui/app';
 import { questionCopy } from '../../src/assessment/ui/questions-copy';
 import { headline, rangeLine, toCheckText } from '../../src/assessment/ui/copy';
-import { recommend } from '../../src/assessment/core/rules';
+import { recommend, minClearance } from '../../src/assessment/core/rules';
 import type { Answers, ModelId, PlannerSnapshot, QuestionId } from '../../src/assessment/core/types';
 
 const snapshot: PlannerSnapshot = {
-  model: 'sixteen', rotation: 0, yardW: 40, yardD: 30, podX: 20, podY: 15, podUse: 'office', objects: [],
+  model: 'sixteen', rotation: 0, yardW: 40, yardD: 30, lot: { shape: 'rect' }, podX: 20, podY: 15, podUse: 'office', objects: [],
 };
 const REC_ID = 'recAAAAAAAAAAAAAA';
 const STORAGE_KEY = 'minio-assessment-v4';
@@ -575,6 +575,28 @@ describe('createApp', () => {
     storage.setItem('minio-assessment-v2', JSON.stringify({ snapshot, answers: { door: 'flipped' }, currentId: 'door' }));
     const { app } = setup({ storage });
     expect(app.restore()).toBeNull();
+  });
+
+  it('a minio-assessment-v3 session is ignored', () => {
+    const storage = fakeStorage();
+    storage.setItem('minio-assessment-v3', JSON.stringify({ snapshot, answers: { truckAccess: 'yes' }, currentId: 'truckAccess' }));
+    const { app } = setup({ storage });
+    expect(app.restore()).toBeNull();
+  });
+
+  it('exposes the same minClearance function the plan card uses, for the planner toast', () => {
+    const { app } = setup();
+    expect(app.minClearance).toBe(minClearance);
+    const l: PlannerSnapshot = { ...snapshot, lot: { shape: 'L', notchCorner: 'tr', notchW: 20, notchD: 15 }, podX: 30, podY: 21 };
+    expect(app.minClearance(l)).toBe(1);
+  });
+
+  it('the stored snapshot carries the lot and restore() returns it', () => {
+    const { app, storage } = setup();
+    const l: PlannerSnapshot = { ...snapshot, lot: { shape: 'L', notchCorner: 'bl', notchW: 10, notchD: 8 } };
+    app.start(l);
+    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).snapshot.lot).toEqual(l.lot);
+    expect(app.restore()!.lot).toEqual(l.lot);
   });
 
   it('switching to a model with different clearances clears the path width and overhead answers', () => {

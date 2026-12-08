@@ -1,8 +1,13 @@
 export type ModelId = 'twelve' | 'sixteen' | 'station';
 export type PodUse = 'office' | 'studio' | 'guest' | 'other';
+/** type is a planner object name such as 'tree', 'pool' or 'house'. */
 export interface YardObject { type: string; x: number; y: number; w: number; h: number } // x,y = centre, feet
+export type NotchCorner = 'tl' | 'tr' | 'bl' | 'br';
+/** The lot: the yardW x yardD rectangle, or that rectangle with a notchW x notchD notch cut from one corner. */
+export type LotShape = { shape: 'rect' }
+  | { shape: 'L'; notchCorner: NotchCorner; notchW: number; notchD: number };
 export interface PlannerSnapshot {
-  model: ModelId; rotation: 0 | 90; yardW: number; yardD: number;
+  model: ModelId; rotation: 0 | 90; yardW: number; yardD: number; lot: LotShape;
   podX: number; podY: number; // pod centre, feet
   podUse: PodUse; objects: YardObject[];
 }

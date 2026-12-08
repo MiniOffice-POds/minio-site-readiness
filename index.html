@@ -987,7 +987,8 @@
       font-weight: 500;
       padding: 6px 14px;
       border-radius: 20px;
-      white-space: nowrap;
+      max-width: calc(100% - 24px);
+      text-align: center;
       pointer-events: none;
       z-index: 10;
       transition: background 0.2s;
@@ -1140,7 +1141,7 @@
       gap: 8px;
     }
 
-    .orient-btn {
+    .orient-btn, .lot-btn {
       flex: 1;
       display: flex;
       align-items: center;
@@ -1159,11 +1160,39 @@
       touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
     }
-    .orient-btn.active {
+    .orient-btn.active, .lot-btn.active {
       border-color: var(--dark-blue);
       background: var(--dark-blue);
       color: var(--white);
     }
+
+    /* DRAFT for Fred: lot shape, house and size controls added in v4 (spec 9). */
+    .lot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .lot-btn { height: 38px; }
+    .lot-notch[hidden] { display: none; }
+    .lot-notch { margin-top: 12px; }
+    .lot-notch .yard-dim-row { margin-top: 8px; }
+
+    /* Size inputs for the selected object, shown on phones only. Desktop uses the corner handle. */
+    .obj-size-bar {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 62px;
+      z-index: 14;
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      padding: 8px 12px;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid rgba(147, 152, 165, 0.28);
+      border-radius: 12px;
+      box-shadow: 0 2px 16px rgba(0, 0, 0, 0.13);
+    }
+    .obj-size-bar[hidden] { display: none; }
+    .obj-size-name { align-self: center; font-size: 13px; font-weight: 600; color: var(--dark-blue); min-width: 52px; }
+    .obj-size-bar .dim-input { height: 40px; }
+    @media (min-width: 768px) { .obj-size-bar { display: none !important; } }
 
     .pod-use-grid {
       display: grid;
@@ -1404,6 +1433,37 @@
             </div>
           </div>
 
+          <!-- DRAFT for Fred: lot shape controls -->
+          <div>
+            <div class="control-label">Lot shape</div>
+            <div class="orient-row">
+              <button class="lot-btn active" data-lot-shape="rect">Rectangle</button>
+              <button class="lot-btn" data-lot-shape="L">L-shape</button>
+            </div>
+            <div class="lot-notch" hidden>
+              <div class="control-label">Which corner is missing?</div>
+              <div class="lot-grid">
+                <button class="lot-btn" data-notch-corner="tl">Top left</button>
+                <button class="lot-btn active" data-notch-corner="tr">Top right</button>
+                <button class="lot-btn" data-notch-corner="bl">Bottom left</button>
+                <button class="lot-btn" data-notch-corner="br">Bottom right</button>
+              </div>
+              <div class="yard-dim-row">
+                <div class="dim-field">
+                  <label for="notch-w-sidebar">Missing width</label>
+                  <input class="dim-input" type="number" id="notch-w-sidebar" value="20" min="5" max="195" inputmode="numeric">
+                  <span class="dim-unit">ft</span>
+                </div>
+                <span class="dim-sep">×</span>
+                <div class="dim-field">
+                  <label for="notch-d-sidebar">Missing depth</label>
+                  <input class="dim-input" type="number" id="notch-d-sidebar" value="15" min="5" max="195" inputmode="numeric">
+                  <span class="dim-unit">ft</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div>
             <div class="control-label">Orientation</div>
             <div class="orient-row">
@@ -1431,6 +1491,7 @@
           <div>
             <div class="control-label">Add to yard</div>
             <div class="yard-obj-grid">
+              <button class="add-obj-btn" data-obj-type="house">House</button>
               <button class="add-obj-btn" data-obj-type="tree">Tree</button>
               <button class="add-obj-btn" data-obj-type="bush">Bush</button>
               <button class="add-obj-btn" data-obj-type="pool">Pool</button>
@@ -1466,6 +1527,22 @@
           <div class="clearance-toast" id="clearance-toast" aria-live="polite"></div>
           <canvas id="yard-canvas" aria-label="Backyard planner. Tap anywhere in the yard to place your pod."></canvas>
 
+          <!-- DRAFT for Fred: size boxes for the selected item. Phones only; bigger screens use the corner handle. -->
+          <div class="obj-size-bar" id="obj-size-bar" hidden>
+            <span class="obj-size-name" id="obj-size-name"></span>
+            <div class="dim-field">
+              <label for="obj-w">Width</label>
+              <input class="dim-input" type="number" id="obj-w" min="2" max="200" inputmode="numeric">
+              <span class="dim-unit">ft</span>
+            </div>
+            <span class="dim-sep">×</span>
+            <div class="dim-field">
+              <label for="obj-d">Depth</label>
+              <input class="dim-input" type="number" id="obj-d" min="2" max="200" inputmode="numeric">
+              <span class="dim-unit">ft</span>
+            </div>
+          </div>
+
           <!-- Settings FAB (mobile) -->
           <button class="settings-fab" id="settings-fab" aria-label="Open yard settings" aria-expanded="false" aria-controls="settings-sheet">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
@@ -1498,6 +1575,36 @@
                   </div>
                 </div>
               </div>
+
+              <div>
+                <div class="control-label">Lot shape</div>
+                <div class="orient-row">
+                  <button class="lot-btn active" data-lot-shape="rect">Rectangle</button>
+                  <button class="lot-btn" data-lot-shape="L">L-shape</button>
+                </div>
+                <div class="lot-notch" hidden>
+                  <div class="control-label">Which corner is missing?</div>
+                  <div class="lot-grid">
+                    <button class="lot-btn" data-notch-corner="tl">Top left</button>
+                    <button class="lot-btn active" data-notch-corner="tr">Top right</button>
+                    <button class="lot-btn" data-notch-corner="bl">Bottom left</button>
+                    <button class="lot-btn" data-notch-corner="br">Bottom right</button>
+                  </div>
+                  <div class="yard-dim-row">
+                    <div class="dim-field">
+                      <label for="notch-w-mobile">Missing width</label>
+                      <input class="dim-input" type="number" id="notch-w-mobile" value="20" min="5" max="195" inputmode="numeric">
+                      <span class="dim-unit">ft</span>
+                    </div>
+                    <span class="dim-sep">×</span>
+                    <div class="dim-field">
+                      <label for="notch-d-mobile">Missing depth</label>
+                      <input class="dim-input" type="number" id="notch-d-mobile" value="15" min="5" max="195" inputmode="numeric">
+                      <span class="dim-unit">ft</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
               <div>
                 <div class="control-label">Orientation</div>
                 <div class="orient-row">
@@ -1523,6 +1630,7 @@
               <div>
                 <div class="control-label">Add to yard</div>
                 <div class="yard-obj-grid">
+                  <button class="add-obj-btn" data-obj-type="house">House</button>
                   <button class="add-obj-btn" data-obj-type="tree">Tree</button>
                   <button class="add-obj-btn" data-obj-type="bush">Bush</button>
                   <button class="add-obj-btn" data-obj-type="pool">Pool</button>
@@ -1575,7 +1683,8 @@ const STEPS = [
 
 const TOTAL_STEPS = STEPS.length;
 // Holds only currentStep. Screen 2 keeps its own state (answers, planner snapshot).
-const STORAGE_KEY = 'minio-assessment-v1';
+// Not the same key as screen 2's ('minio-assessment-v4'). Older keys are never read.
+const STORAGE_KEY = 'minio-assessment-v4-planner';
 
 /* ── STATE ────────────────────────────────────────────────── */
 let state = {
@@ -1592,14 +1701,11 @@ function saveState() {
 }
 
 function loadState() {
-  try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const saved = JSON.parse(raw);
-      state.currentStep = saved.currentStep || 0;
-    }
-  } catch (e) {
-    // Corrupted storage; start fresh
+  // Malformed data under this key throws; it is not hidden.
+  const raw = sessionStorage.getItem(STORAGE_KEY);
+  if (raw) {
+    const saved = JSON.parse(raw);
+    state.currentStep = saved.currentStep || 0;
   }
 }
 
@@ -1689,9 +1795,11 @@ const PODS = [
 ];
 
 const YARD_OBJECT_DEFS = {
+  // DRAFT for Fred: the House label and look.
+  house:  { label: 'House',      w: 30, h: 12, shape: 'rect',   fill: '#8D8BA0', stroke: '#5F5D78' },
   tree:   { label: 'Tree',       w: 6,  h: 6,  shape: 'circle', fill: '#5B8B48', stroke: '#3D6030' },
-  pool:   { label: 'Pool',       w: 10, h: 18, shape: 'rect',   fill: '#74BBDB', stroke: '#4E8FAD' },
-  patio:  { label: 'Patio',      w: 14, h: 12, shape: 'rect',   fill: '#C2B49A', stroke: '#9A8E7A' },
+  pool:   { label: 'Pool',       w: 15, h: 30, shape: 'rect',   fill: '#74BBDB', stroke: '#4E8FAD' },
+  patio:  { label: 'Patio',      w: 12, h: 12, shape: 'rect',   fill: '#C2B49A', stroke: '#9A8E7A' },
   shed:   { label: 'Shed',       w: 8,  h: 10, shape: 'rect',   fill: '#A07848', stroke: '#7A5A32' },
   garden: { label: 'Garden',     w: 4,  h: 8,  shape: 'rect',   fill: '#6C9A54', stroke: '#4E7038' },
   hottub: { label: 'Hot tub',    w: 7,  h: 7,  shape: 'circle', fill: '#8AB8D4', stroke: '#5A8CAE' },
@@ -1700,6 +1808,9 @@ const YARD_OBJECT_DEFS = {
 };
 
 const HIT_EXPAND = 20;  // px extra hit area for finger dragging
+const HANDLE_HIT = 16;  // px radius around a drag handle (resize corner, notch corner)
+const MIN_OBJ_FT = 2;   // smallest width or depth a resized object can have
+const MIN_NOTCH_FT = 5; // smallest width or depth of the L-shape's missing corner
 
 /* ── PLANNER STATE ─────────────────────────────────────── */
 const planner = {
@@ -1707,6 +1818,7 @@ const planner = {
   rotation:    0,
   yardW:       40,
   yardD:       30,
+  lot:         { shape: 'rect' },  // or { shape: 'L', notchCorner, notchW, notchD } (feet)
   podX:        0,
   podY:        0,
   podUse:      'office',
@@ -1716,7 +1828,7 @@ const planner = {
   dragging:    false,
   dragOffX:    0,
   dragOffY:    0,
-  dragTarget:  'pod', // 'pod' or object index
+  dragTarget:  'pod', // 'pod', 'notch', 'resize' or object index
   objects:     [],    // placed yard objects
   selectedObj: -1,    // index of selected object, -1 = none
 };
@@ -1729,6 +1841,7 @@ function buildSnapshot() {
     rotation: planner.rotation,
     yardW:    planner.yardW,
     yardD:    planner.yardD,
+    lot:      { ...planner.lot },
     podX:     planner.podX,
     podY:     planner.podY,
     podUse:   planner.podUse,
@@ -1739,8 +1852,13 @@ function buildSnapshot() {
 function restorePlanner(s) {
   const pod = PODS.find(p => p.id === s.model);
   if (!pod) throw new Error('Saved plan has an unknown pod model: ' + s.model);
+  if (!s.lot || (s.lot.shape !== 'rect' && s.lot.shape !== 'L')) {
+    throw new Error('Saved plan has no valid lot shape');
+  }
   planner.yardW = s.yardW;
   planner.yardD = s.yardD;
+  planner.lot = { ...s.lot };
+  syncLotControls();
   ['yard-w-mobile', 'yard-w-sidebar'].forEach(id => { document.getElementById(id).value = s.yardW; });
   ['yard-d-mobile', 'yard-d-sidebar'].forEach(id => { document.getElementById(id).value = s.yardD; });
   selectPod(pod.id);
@@ -1794,12 +1912,109 @@ function canvasToYard(cx, cy) {
   return [(cx - planner.offsetX) / planner.scale, (cy - planner.offsetY) / planner.scale];
 }
 
-function clampPod(fx, fy) {
-  const { w, h } = podDims();
+/* ── LOT SHAPE ─────────────────────────────────────────── */
+// The missing corner of an L-shaped lot as { x0, y0, x1, y1 } in feet, or null for a rectangle.
+function notchRect() {
+  const lot = planner.lot;
+  if (lot.shape !== 'L') return null;
+  const left = lot.notchCorner === 'tl' || lot.notchCorner === 'bl';
+  const top  = lot.notchCorner === 'tl' || lot.notchCorner === 'tr';
+  return {
+    x0: left ? 0 : planner.yardW - lot.notchW,
+    x1: left ? lot.notchW : planner.yardW,
+    y0: top ? 0 : planner.yardD - lot.notchD,
+    y1: top ? lot.notchD : planner.yardD,
+  };
+}
+
+// The lot as rectangles that are fully inside it: one for a rectangle, two overlapping bands for an L.
+function lotRects() {
+  const n = notchRect();
+  const W = planner.yardW, D = planner.yardD;
+  if (!n) return [{ x0: 0, y0: 0, x1: W, y1: D }];
+  const rowsY0 = n.y0 === 0 ? n.y1 : 0, rowsY1 = n.y0 === 0 ? D : n.y0;   // rows the notch does not touch
+  const colsX0 = n.x0 === 0 ? n.x1 : 0, colsX1 = n.x0 === 0 ? W : n.x0;   // columns the notch does not touch
+  return [
+    { x0: 0, y0: rowsY0, x1: W, y1: rowsY1 },
+    { x0: colsX0, y0: 0, x1: colsX1, y1: D },
+  ];
+}
+
+function boxFitsRect(cx, cy, w, h, r) {
+  const e = 1e-9;
+  return cx - w / 2 >= r.x0 - e && cx + w / 2 <= r.x1 + e && cy - h / 2 >= r.y0 - e && cy + h / 2 <= r.y1 + e;
+}
+
+function boxFitsLot(cx, cy, w, h) {
+  return lotRects().some(r => boxFitsRect(cx, cy, w, h, r));
+}
+
+// Moves a box's centre to the nearest spot where the whole box is inside the lot.
+// If the box is too big for any part of the lot, it is kept inside the outer rectangle only.
+function clampBox(fx, fy, w, h) {
+  let best = null;
+  for (const r of lotRects()) {
+    if (r.x1 - r.x0 < w || r.y1 - r.y0 < h) continue;
+    const cx = Math.max(r.x0 + w / 2, Math.min(r.x1 - w / 2, fx));
+    const cy = Math.max(r.y0 + h / 2, Math.min(r.y1 - h / 2, fy));
+    const d = Math.hypot(cx - fx, cy - fy);
+    if (!best || d < best.d) best = { cx, cy, d };
+  }
+  if (best) return [best.cx, best.cy];
   return [
     Math.max(w / 2, Math.min(planner.yardW - w / 2, fx)),
     Math.max(h / 2, Math.min(planner.yardD - h / 2, fy)),
   ];
+}
+
+function clampPod(fx, fy) {
+  const { w, h } = podDims();
+  return clampBox(fx, fy, w, h);
+}
+
+// Re-seats the pod and every object inside the lot after the lot's size or shape changed.
+function reclampAll() {
+  [planner.podX, planner.podY] = clampPod(planner.podX, planner.podY);
+  planner.objects.forEach(o => { [o.x, o.y] = clampBox(o.x, o.y, o.w, o.h); });
+}
+
+// Keeps the missing corner at least MIN_NOTCH_FT wide and deep, and the lot at least that wide and deep.
+function clampNotch() {
+  const lot = planner.lot;
+  if (lot.shape !== 'L') return;
+  lot.notchW = Math.round(Math.max(MIN_NOTCH_FT, Math.min(planner.yardW - MIN_NOTCH_FT, lot.notchW)));
+  lot.notchD = Math.round(Math.max(MIN_NOTCH_FT, Math.min(planner.yardD - MIN_NOTCH_FT, lot.notchD)));
+}
+
+// Draws the lot's outline as the current path.
+function lotPath() {
+  const ox = planner.offsetX, oy = planner.offsetY;
+  const W = planner.yardW, D = planner.yardD;
+  const n = notchRect();
+  if (!n) { rrPath(ox, oy, ftToPx(W), ftToPx(D), 6); return; }
+  // Walk the outline clockwise from the top left, skipping the notch corner.
+  const pts = [];
+  const add = (x, y) => pts.push(yardToCanvas(x, y));
+  if (n.x0 === 0 && n.y0 === 0)       { add(n.x1, 0); add(W, 0); add(W, D); add(0, D); add(0, n.y1); add(n.x1, n.y1); }
+  else if (n.x1 === W && n.y0 === 0)  { add(0, 0); add(n.x0, 0); add(n.x0, n.y1); add(W, n.y1); add(W, D); add(0, D); }
+  else if (n.x1 === W && n.y1 === D)  { add(0, 0); add(W, 0); add(W, n.y0); add(n.x0, n.y0); add(n.x0, D); add(0, D); }
+  else                                { add(0, 0); add(W, 0); add(W, D); add(n.x1, D); add(n.x1, n.y0); add(0, n.y0); }
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+}
+
+// The corner of the missing area that points into the lot: the handle that drags its size.
+function notchHandle() {
+  const n = notchRect();
+  if (!n) return null;
+  return [n.x0 === 0 ? n.x1 : n.x0, n.y0 === 0 ? n.y1 : n.y0];
+}
+
+function pointInLot(fx, fy) {
+  if (fx < 0 || fy < 0 || fx > planner.yardW || fy > planner.yardD) return false;
+  const n = notchRect();
+  return !(n && fx > n.x0 && fx < n.x1 && fy > n.y0 && fy < n.y1);
 }
 
 function fitToView() {
@@ -1829,9 +2044,11 @@ function draw() {
 
   // Yard fill
   ctx.fillStyle = '#ECF2E8';
-  rrPath(ox, oy, yw, yd, 6); ctx.fill();
+  lotPath(); ctx.fill();
 
-  // Grid
+  // Grid (only inside the lot)
+  ctx.save();
+  lotPath(); ctx.clip();
   ctx.strokeStyle = 'rgba(147,152,165,0.18)';
   ctx.lineWidth = 0.75;
   for (let x = 0; x <= planner.yardW; x += 5) {
@@ -1842,11 +2059,13 @@ function draw() {
     const py = oy + ftToPx(y);
     ctx.beginPath(); ctx.moveTo(ox, py); ctx.lineTo(ox + yw, py); ctx.stroke();
   }
+  ctx.restore();
 
   // Yard border
   ctx.strokeStyle = '#535266';
   ctx.lineWidth = 2;
-  rrPath(ox, oy, yw, yd, 6); ctx.stroke();
+  ctx.lineJoin = 'round';
+  lotPath(); ctx.stroke();
 
   // Yard dimension labels
   ctx.fillStyle = 'rgba(83,82,102,0.45)';
@@ -1901,6 +2120,7 @@ function draw() {
   ctx.fillText(w + ' x ' + h + ' ft', pcx, pcy + nfs + 1);
   ctx.textAlign = 'left';
 
+  drawHandles();
   updateToast();
 }
 
@@ -1986,6 +2206,34 @@ function drawObjects() {
   });
 }
 
+// Drag handles: the selected object's bottom right corner (resize) and, on an L-shaped lot, the
+// inner corner of the missing area (its size).
+function resizeHandlePos() {
+  const obj = planner.objects[planner.selectedObj];
+  if (!obj) return null;
+  return yardToCanvas(obj.x + obj.w / 2, obj.y + obj.h / 2);
+}
+
+function drawHandle(px, py) {
+  ctx.save();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.strokeStyle = '#535266';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(px, py, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+function drawHandles() {
+  const nh = notchHandle();
+  if (nh) drawHandle(...yardToCanvas(nh[0], nh[1]));
+  const rh = resizeHandlePos();
+  if (rh) drawHandle(...rh);
+}
+
+function hitHandle(cx, cy, pos) {
+  return !!pos && Math.hypot(cx - pos[0], cy - pos[1]) <= HANDLE_HIT;
+}
+
 function hitTestObject(cx, cy, i) {
   const obj = planner.objects[i];
   const [ocx, ocy] = yardToCanvas(obj.x, obj.y);
@@ -2003,40 +2251,42 @@ function addObject(type) {
   const def = YARD_OBJECT_DEFS[type];
   const sameType = planner.objects.filter(o => o.type === type).length;
   const offset = sameType * 1.5;
-  const x = Math.max(def.w/2, Math.min(planner.yardW - def.w/2, planner.yardW/2 + offset));
-  const y = Math.max(def.h/2, Math.min(planner.yardD - def.h/2, planner.yardD/2 - def.h/2 - 2 - offset));
-  planner.objects.push({ type, x, y, w: def.w, h: def.h, def });
+  let w = def.w, h = def.h, x, y;
+  if (type === 'house') {
+    // Along the top edge of the lot: as wide as the top edge allows, up to the default width.
+    const n = notchRect();
+    const x0 = n && n.y0 === 0 && n.x0 === 0 ? n.x1 : 0;
+    const x1 = n && n.y0 === 0 && n.x1 === planner.yardW ? n.x0 : planner.yardW;
+    w = Math.min(def.w, x1 - x0);
+    x = (x0 + x1) / 2 + offset;
+    y = h / 2 + offset;
+  } else {
+    x = planner.yardW / 2 + offset;
+    y = planner.yardD / 2 - h / 2 - 2 - offset;
+  }
+  [x, y] = clampBox(x, y, w, h);
+  planner.objects.push({ type, x, y, w, h, def });
   planner.selectedObj = planner.objects.length - 1;
   draw();
 }
 
 /* ── TOAST ─────────────────────────────────────────────── */
 function updateToast() {
+  updateSizeBar();
   const toast = document.getElementById('clearance-toast');
   if (!toast) return;
 
   if (planner.selectedObj >= 0 && planner.selectedObj < planner.objects.length) {
     const obj = planner.objects[planner.selectedObj];
-    toast.textContent = obj.def.label + ' selected. Tap again to remove.';
+    // DRAFT for Fred: the resize hint.
+    toast.textContent = obj.def.label + ' selected. Drag the dot to resize. Tap again to remove.';
     toast.classList.remove('warning');
     return;
   }
 
-  // Same gap the plan card uses (minClearance in src/assessment/core/rules.ts): yard edges and
-  // every placed object's box; 0 when the pod overlaps something.
-  const { w, h } = podDims();
-  let minC = Math.min(
-    planner.podX - w / 2,
-    planner.yardW - (planner.podX + w / 2),
-    planner.podY - h / 2,
-    planner.yardD - (planner.podY + h / 2)
-  );
-  for (const o of planner.objects) {
-    const dx = Math.max(0, Math.abs(planner.podX - o.x) - (w + o.w) / 2);
-    const dy = Math.max(0, Math.abs(planner.podY - o.y) - (h + o.h) / 2);
-    minC = Math.min(minC, Math.hypot(dx, dy));
-  }
-  minC = Math.max(0, minC);
+  // The very same function the plan card uses (bundled from src/assessment/core/rules.ts), so the
+  // toast and the card cannot disagree. It measures to the lot's edges, the missing corner and every object.
+  const minC = window.MiniOAssessment.minClearance(buildSnapshot());
   const good = minC >= 3;
   toast.textContent = good
     ? minC.toFixed(1) + ' ft clearance. Good placement.'
@@ -2068,9 +2318,7 @@ function hitTest(cx, cy) {
 }
 
 function inYard(cx, cy) {
-  const ox = planner.offsetX, oy = planner.offsetY;
-  return cx >= ox && cx <= ox + ftToPx(planner.yardW) &&
-         cy >= oy && cy <= oy + ftToPx(planner.yardD);
+  return pointInLot(...canvasToYard(cx, cy));
 }
 
 canvas.addEventListener('mousedown', pointerDown);
@@ -2079,6 +2327,23 @@ canvas.addEventListener('touchstart', pointerDown, { passive: false });
 function pointerDown(e) {
   const [cx, cy] = getCanvasXY(e);
   const [fx, fy] = canvasToYard(cx, cy);
+
+  // Drag handles first: the selected object's resize dot, then the L-shape's corner dot.
+  const rh = resizeHandlePos();
+  if (hitHandle(cx, cy, rh)) {
+    if (e.cancelable) e.preventDefault();
+    const obj = planner.objects[planner.selectedObj];
+    planner.dragging = true;
+    planner.dragTarget = 'resize';
+    planner.resizeAnchor = [obj.x - obj.w / 2, obj.y - obj.h / 2];
+    return;
+  }
+  if (hitHandle(cx, cy, notchHandle() && yardToCanvas(...notchHandle()))) {
+    if (e.cancelable) e.preventDefault();
+    planner.dragging = true;
+    planner.dragTarget = 'notch';
+    return;
+  }
 
   // Check objects in reverse order (last added = on top)
   for (let i = planner.objects.length - 1; i >= 0; i--) {
@@ -2124,14 +2389,49 @@ function pointerDown(e) {
 window.addEventListener('mousemove', pointerMove);
 canvas.addEventListener('touchmove', touchMove, { passive: false });
 
+// The biggest width and depth an object may take: at least MIN_OBJ_FT, and small enough to fit
+// inside some part of the lot. A circle stays round, so its width and depth are kept equal.
+function limitSize(w, h, square) {
+  w = Math.max(MIN_OBJ_FT, w); h = Math.max(MIN_OBJ_FT, h);
+  if (square) w = h = Math.max(w, h);
+  const rects = lotRects();
+  if (rects.some(r => r.x1 - r.x0 >= w && r.y1 - r.y0 >= h)) return [w, h];
+  const roomiest = rects.reduce((a, b) => ((b.x1 - b.x0) * (b.y1 - b.y0) > (a.x1 - a.x0) * (a.y1 - a.y0) ? b : a));
+  w = Math.min(w, roomiest.x1 - roomiest.x0);
+  h = Math.min(h, roomiest.y1 - roomiest.y0);
+  if (square) w = h = Math.min(w, h);
+  return [w, h];
+}
+
+function setObjectSize(obj, w, h, anchor) {
+  [w, h] = limitSize(w, h, obj.def.shape === 'circle');
+  obj.w = w; obj.h = h;
+  // Resizing from the handle keeps the top left corner still; typing a size keeps the centre still.
+  const cx = anchor ? anchor[0] + w / 2 : obj.x;
+  const cy = anchor ? anchor[1] + h / 2 : obj.y;
+  [obj.x, obj.y] = clampBox(cx, cy, w, h);
+}
+
 function applyDrag(fx, fy) {
   if (planner.dragTarget === 'pod') {
     [planner.podX, planner.podY] = clampPod(fx - planner.dragOffX, fy - planner.dragOffY);
+  } else if (planner.dragTarget === 'notch') {
+    const lot = planner.lot;
+    const left = lot.notchCorner === 'tl' || lot.notchCorner === 'bl';
+    const top  = lot.notchCorner === 'tl' || lot.notchCorner === 'tr';
+    lot.notchW = left ? fx : planner.yardW - fx;
+    lot.notchD = top ? fy : planner.yardD - fy;
+    clampNotch();
+    reclampAll();
+    syncLotControls();
+  } else if (planner.dragTarget === 'resize') {
+    const obj = planner.objects[planner.selectedObj];
+    const [ax, ay] = planner.resizeAnchor;
+    setObjectSize(obj, Math.round(fx - ax), Math.round(fy - ay), planner.resizeAnchor);
   } else {
     const i   = planner.dragTarget;
     const obj = planner.objects[i];
-    obj.x = Math.max(obj.w/2, Math.min(planner.yardW - obj.w/2, fx - planner.dragOffX));
-    obj.y = Math.max(obj.h/2, Math.min(planner.yardD - obj.h/2, fy - planner.dragOffY));
+    [obj.x, obj.y] = clampBox(fx - planner.dragOffX, fy - planner.dragOffY, obj.w, obj.h);
   }
 }
 
@@ -2195,6 +2495,90 @@ document.querySelectorAll('.pod-use-btn').forEach(btn =>
 document.querySelectorAll('.add-obj-btn').forEach(btn =>
   btn.addEventListener('click', () => addObject(btn.dataset.objType)));
 
+/* ── LOT SHAPE CONTROLS ────────────────────────────────── */
+// Shows the lot in every copy of the controls (sidebar and phone sheet).
+function syncLotControls() {
+  const lot = planner.lot;
+  document.querySelectorAll('[data-lot-shape]').forEach(btn =>
+    btn.classList.toggle('active', btn.dataset.lotShape === lot.shape));
+  document.querySelectorAll('.lot-notch').forEach(el => { el.hidden = lot.shape !== 'L'; });
+  document.querySelectorAll('[data-notch-corner]').forEach(btn =>
+    btn.classList.toggle('active', lot.shape === 'L' && btn.dataset.notchCorner === lot.notchCorner));
+  if (lot.shape === 'L') {
+    ['notch-w-sidebar', 'notch-w-mobile'].forEach(id => { document.getElementById(id).value = lot.notchW; });
+    ['notch-d-sidebar', 'notch-d-mobile'].forEach(id => { document.getElementById(id).value = lot.notchD; });
+  }
+}
+
+function setLotShape(shape) {
+  if (shape === 'L') {
+    // Default notch: half the yard each way, in the top right corner.
+    if (planner.lot.shape !== 'L') {
+      planner.lot = { shape: 'L', notchCorner: 'tr', notchW: planner.yardW / 2, notchD: planner.yardD / 2 };
+    }
+    clampNotch();
+  } else {
+    planner.lot = { shape: 'rect' };
+  }
+  syncLotControls();
+  reclampAll();
+  fitToView();
+}
+
+function setNotchCorner(corner) {
+  if (planner.lot.shape !== 'L') return;
+  planner.lot.notchCorner = corner;
+  syncLotControls();
+  reclampAll();
+  fitToView();
+}
+
+document.querySelectorAll('[data-lot-shape]').forEach(btn =>
+  btn.addEventListener('click', () => setLotShape(btn.dataset.lotShape)));
+document.querySelectorAll('[data-notch-corner]').forEach(btn =>
+  btn.addEventListener('click', () => setNotchCorner(btn.dataset.notchCorner)));
+
+['notch-w-sidebar', 'notch-w-mobile', 'notch-d-sidebar', 'notch-d-mobile'].forEach(id => {
+  document.getElementById(id).addEventListener('input', () => {
+    const isWidth = id.includes('-w-');
+    const val = parseInt(document.getElementById(id).value, 10);
+    if (!Number.isFinite(val)) return; // empty box while typing: wait for a number
+    planner.lot[isWidth ? 'notchW' : 'notchD'] = val;
+    clampNotch();
+    // Mirror into the other copy, but not the box being typed in.
+    const other = document.getElementById(id.replace(/sidebar|mobile/, m => (m === 'sidebar' ? 'mobile' : 'sidebar')));
+    other.value = planner.lot[isWidth ? 'notchW' : 'notchD'];
+    reclampAll();
+    fitToView();
+  });
+});
+
+/* ── SELECTED OBJECT SIZE BOXES (phones) ───────────────── */
+const objSizeBar = document.getElementById('obj-size-bar');
+const objW = document.getElementById('obj-w');
+const objD = document.getElementById('obj-d');
+
+function updateSizeBar() {
+  const obj = planner.objects[planner.selectedObj];
+  objSizeBar.hidden = !obj;
+  if (!obj) return;
+  document.getElementById('obj-size-name').textContent = obj.def.label;
+  // Do not overwrite a box the client is typing in.
+  if (document.activeElement !== objW) objW.value = Math.round(obj.w * 10) / 10;
+  if (document.activeElement !== objD) objD.value = Math.round(obj.h * 10) / 10;
+}
+
+[objW, objD].forEach(el => el.addEventListener('input', () => {
+  const obj = planner.objects[planner.selectedObj];
+  const val = parseFloat(el.value);
+  if (!obj || !Number.isFinite(val) || val <= 0) return; // empty box while typing: wait for a number
+  const circle = obj.def.shape === 'circle';
+  const w = el === objW || circle ? val : obj.w;
+  const h = el === objD || circle ? val : obj.h;
+  setObjectSize(obj, w, h, null);
+  draw();
+}));
+
 /* ── YARD DIMENSIONS ───────────────────────────────────── */
 const yardInputIds = ['yard-w-mobile', 'yard-d-mobile', 'yard-w-sidebar', 'yard-d-sidebar'];
 
@@ -2207,7 +2591,10 @@ function syncYardInput(id) {
     const el = document.getElementById(i);
     if (el && el !== document.getElementById(id)) el.value = val;
   });
+  clampNotch();
+  syncLotControls();
   centerPod();
+  reclampAll();
   fitToView();
 }
 

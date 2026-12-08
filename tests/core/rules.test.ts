@@ -4,7 +4,7 @@ import { planSteps } from '../../src/assessment/ui/plan-copy';
 import type { InsideItem, PlannerSnapshot } from '../../src/assessment/core/types';
 
 const snapshot: PlannerSnapshot = {
-  model: 'sixteen', rotation: 0, yardW: 40, yardD: 30, podX: 20, podY: 15, podUse: 'office', objects: [],
+  model: 'sixteen', rotation: 0, yardW: 40, yardD: 30, lot: { shape: 'rect' }, podX: 20, podY: 15, podUse: 'office', objects: [],
 };
 
 describe('recommend', () => {
@@ -233,6 +233,42 @@ describe('minClearance', () => {
     // pod spans x 12..28, y 10..20; box spans x 30..33, y 22..25, so the gap is 2 across and 2 down
     const s = { ...snapshot, objects: [{ type: 'tree', x: 31.5, y: 23.5, w: 3, h: 3 }] };
     expect(minClearance(s)).toBeCloseTo(Math.SQRT2 * 2, 10);
+  });
+});
+
+describe('minClearance with an L-shaped lot', () => {
+  // 40 x 30 lot with a 20 x 15 notch cut from the top right: the notch covers x 20..40, y 0..15.
+  const lot = { shape: 'L', notchCorner: 'tr', notchW: 20, notchD: 15 } as const;
+  const sixteenAt = (podX: number, podY: number): PlannerSnapshot => ({ ...snapshot, lot, podX, podY });
+  it('a pod 1 ft below the notch gives 1', () => {
+    // the Sixteen spans 16 x 10, so podY 21 spans y 16..26 and podX 30 spans x 22..38
+    expect(minClearance(sixteenAt(30, 21))).toBe(1);
+  });
+  it('a pod 1 ft left of the notch gives 1', () => {
+    // pod spans x 3..19 (1 ft short of the notch at x 20) and y 3..13; the yard edges are 3 ft away
+    expect(minClearance(sixteenAt(11, 8))).toBe(1);
+  });
+  it('a pod inside the notch gives 0', () => {
+    expect(minClearance(sixteenAt(30, 7))).toBe(0);
+  });
+  it('measures diagonally to the notch corner', () => {
+    // pod spans x 3..19, y 17..27: 1 ft left of the notch and 2 ft below it, edges 3 ft away
+    expect(minClearance(sixteenAt(11, 22))).toBeCloseTo(Math.sqrt(5), 10);
+  });
+  it('a house counts like any other object', () => {
+    const s: PlannerSnapshot = { ...snapshot, objects: [{ type: 'house', x: 20, y: 3, w: 30, h: 6 }] };
+    // pod spans y 10..20, house spans y 0..6: 4 ft apart
+    expect(minClearance(s)).toBe(4);
+    expect(minClearance({ ...s, objects: [{ type: 'house', x: 20, y: 15, w: 30, h: 6 }] })).toBe(0);
+  });
+  it('a rectangle lot gives the v3 results unchanged', () => {
+    expect(minClearance(snapshot)).toBe(10);
+    expect(minClearance({ ...snapshot, rotation: 90 })).toBe(7);
+    expect(minClearance({ ...snapshot, podX: 2 })).toBe(0);
+  });
+  it('the clearance note uses the lot shape', () => {
+    expect(recommend(sixteenAt(30, 21), {}).notes).toContain('clearance');
+    expect(recommend(snapshot, {}).notes).not.toContain('clearance');
   });
 });
 

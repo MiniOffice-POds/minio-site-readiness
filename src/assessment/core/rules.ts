@@ -1,12 +1,22 @@
 import { MODELS } from './data';
 import { isCraneRuledOut, isMuleRuledOut, isRemoved, visibleQuestions } from './questions';
 import type {
-  Answers, BaseKind, Method, ModelId, NoteCode, PlannerSnapshot, ReasonCode, Recommendation, ToCheckCode,
+  Answers, BaseKind, Method, ModelId, NoteCode, PlannerSnapshot, ReasonCode, Recommendation, ToCheckCode, YardObject,
 } from './types';
 
+/** The notch of an L-shaped lot as a box, in the same centre and size form as a yard object. */
+function notchBox(snapshot: PlannerSnapshot): YardObject | null {
+  const lot = snapshot.lot;
+  if (lot.shape !== 'L') return null;
+  const x = lot.notchCorner === 'tl' || lot.notchCorner === 'bl' ? lot.notchW / 2 : snapshot.yardW - lot.notchW / 2;
+  const y = lot.notchCorner === 'tl' || lot.notchCorner === 'tr' ? lot.notchD / 2 : snapshot.yardD - lot.notchD / 2;
+  return { type: 'notch', x, y, w: lot.notchW, h: lot.notchD };
+}
+
 /**
- * Smallest gap in feet between the pod's rectangle and any object's bounding box or the yard edge.
- * 0 when the pod overlaps an object or sits past the yard edge. Uses the snapshot's model;
+ * Smallest gap in feet between the pod's rectangle and any object's bounding box or the lot's edges.
+ * For an L-shaped lot the notch counts like an object, so its edges are measured too.
+ * 0 when the pod overlaps an object or the notch, or sits past the yard edge. Uses the snapshot's model;
  * `recommend` passes the effective model (override or snapshot) in.
  */
 export function minClearance(snapshot: PlannerSnapshot): number {
@@ -19,7 +29,8 @@ export function minClearance(snapshot: PlannerSnapshot): number {
     snapshot.podY - h / 2,
     snapshot.yardD - (snapshot.podY + h / 2),
   );
-  for (const o of snapshot.objects) {
+  const notch = notchBox(snapshot);
+  for (const o of notch ? [...snapshot.objects, notch] : snapshot.objects) {
     const dx = Math.max(0, Math.abs(snapshot.podX - o.x) - (w + o.w) / 2);
     const dy = Math.max(0, Math.abs(snapshot.podY - o.y) - (h + o.h) / 2);
     gap = Math.min(gap, Math.hypot(dx, dy));
