@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { verdictRange } from '../../src/assessment/core/verdict-range';
+import type { VerdictRange } from '../../src/assessment/core/verdict-range';
 import type { HandoffAnswers } from '../../src/assessment/core/handoff';
 import type { ModelId } from '../../src/assessment/core/types';
 
@@ -48,24 +49,42 @@ describe('verdictRange', () => {
   });
 
   it('matches the min and max over every ZIP3 when the ZIP is unknown', () => {
-    const models: ModelId[] = ['twelve', 'sixteen', 'station'];
-    for (const model of models) {
-      for (const extras of [[], ['1/2 bath']]) {
-        for (const qty of [1, 2]) {
-          const h: HandoffAnswers = { ...A, model, extras, qty, zip: null };
-          let low = Infinity;
-          let high = -Infinity;
-          for (let n = 0; n < 1000; n++) {
-            const r = verdictRange({ ...h, zip: String(n).padStart(3, '0') + '01' });
-            if (r.kind !== 'range') continue;
-            low = Math.min(low, r.low);
-            high = Math.max(high, r.high);
-          }
-          expect(verdictRange(h), `${model} ${extras.join(',') || 'no extras'} qty ${qty}`)
-            .toEqual({ kind: 'range', low, high, zipKnown: false });
-        }
+    const sweep = (h: HandoffAnswers): VerdictRange => {
+      let low = Infinity;
+      let high = -Infinity;
+      for (let n = 0; n < 1000; n++) {
+        const r = verdictRange({ ...h, zip: String(n).padStart(3, '0') + '01' });
+        if (r.kind !== 'range') continue;
+        low = Math.min(low, r.low);
+        high = Math.max(high, r.high);
       }
+      return { kind: 'range', low, high, zipKnown: false };
+    };
+    const crane = { clearance: 'yes', turns: 'yes', power: 'no', distance: 'no' } as const;
+    const kit = { clearance: 'yes', turns: 'yes', power: 'yes', distance: 'no' } as const;
+    const cases: [string, HandoffAnswers][] = [];
+    for (const model of ['twelve', 'sixteen', 'station'] as ModelId[]) {
+      for (const qty of [1, 2, 3]) {
+        const h: HandoffAnswers = { ...A, model, qty, zip: null };
+        cases.push(
+          [`${model} qty ${qty} DIY-qualifying`, h],
+          [`${model} qty ${qty} half bath`, { ...h, extras: ['1/2 bath'] }],
+          [`${model} qty ${qty} crane`, { ...h, ...crane }],
+          [`${model} qty ${qty} kit`, { ...h, ...kit }],
+        );
+      }
+      cases.push(
+        [`${model} ground`, { ...A, model, zip: null, base: 'ground' }],
+        [`${model} crane ground`, { ...A, model, zip: null, base: 'ground', ...crane }],
+        [`${model} Kitchenette`, { ...A, model, zip: null, extras: ['Kitchenette'] }],
+        [`${model} crane Kitchenette qty 2`, { ...A, model, qty: 2, zip: null, extras: ['Kitchenette'], ...crane }],
+      );
     }
+    // The case that a ZIP list picked from rounded totals got wrong (low 145000 instead of 144000).
+    cases.push(['sixteen qty 3 crane, review case', {
+      model: 'sixteen', qty: 3, zip: null, extras: [], base: null, ...crane,
+    }]);
+    for (const [name, h] of cases) expect(verdictRange(h), name).toEqual(sweep(h));
   }, 60_000);
 
   it('is fast for the Station with every yes/no field and the ZIP unknown', () => {
