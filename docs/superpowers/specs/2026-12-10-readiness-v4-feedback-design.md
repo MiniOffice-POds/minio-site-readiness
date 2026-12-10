@@ -22,7 +22,7 @@ Non-goals
 - Placing several pods (or mixed models) in the yard planner. Pod count is a number; all pods are the same model.
 - Uploading files to our own storage. Photos go through a ClickUp Form.
 - Custom sizes in the assessment (the Permit Guide keeps them).
-- Changing pricing.js numbers or formulas.
+- Changing pricing.js numbers or formulas, except the base flag in 6.3, which Fred asked for.
 
 Anti-goals (a failure even if it works)
 - A client sees one number on the verdict screen and a clearly different one on the quote a minute later.
@@ -81,7 +81,8 @@ Shown after the last question.
   - High = the permitted branch with the upper bound of the permit line. When the engine prices the permit as "quoted later" (qty above 1), use the "usually between X and Y" bounds the engine prints for that line.
   - A yard that only works as a kit (DIY gives no price) gets both ends from the permitted branch.
   - The assessment's own delivery method (`tiltTrailer`, `shedMule`, crane with `craneFrom`) does not set the price; the Permit Guide result does. Tilt trailer, mule and crane stay as wording in the green checks.
-  - Base and power answers feed the green checks only. The engine always adds a foundation and the $1,500 hookup, and the verdict follows it so it matches the quote.
+  - Base (Fred, 2026-12-10): when the assessment's base result is `existing` or `ground` (level grass or dirt), the foundation line is dropped, unless a building permit applies (bath or kitchenette on the permitted branch), where the slab stays. The Permit Guide does the same from the `base` handoff flag (6.3), so the verdict and the quote still agree. `gravel` and `raised` are priced as the engine does today.
+  - Power answers feed the green checks only; the engine's $1,500 hookup stays.
   - If ZIP was skipped, show the model's nationwide spread instead and say "Add your ZIP for a closer number" (DRAFT).
   - Rounded to the nearest $1k.
 - Two buttons: "Get my full quote" (primary, unless open items or `talk`, then "Let's talk" is primary, as today) and "Let's talk".
@@ -106,6 +107,12 @@ With `from=readiness`:
 - Still asked, because the assessment never asks them: by-the-books vs DIY, HOA, lot size, trailer, the `s-check` keep/remove choices.
 - `s-extras` stays, pre-ticked from the assessment, editable. The existing "Remove it to simplify" advice on `s-check` is the "take out the bathroom" recommendation; no new logic.
 
+### 6.3 No base charge when the client has one (Fred, 2026-12-10)
+- New handoff flag `base=existing` or `base=ground`, sent only for those two assessment results.
+- With the flag, the quote leaves out the foundation line (gravel pad) on the page, in `api/quote.js`'s server-side recompute and on the PandaDoc line items, except when a building permit applies: then the slab stays.
+- Without the flag (gravel / raised results, or clients who never took the assessment) the foundation is priced as today.
+- This is a deliberate change to the `pricing.js` formula, asked for by Fred. The page vs `/api/quote` parity check and a new scenario cover it. Chris is told.
+
 ### 6.2 End screens (`s-result`, `s-diy-result`, `s-diy-permit`)
 - Buttons: "Send me this quote" (existing email form, creates and sends the PandaDoc) and "Let's talk" (opens `https://minioffice.co/lets-talk`, same as the assessment, replacing today's mailto).
 - Below the buttons, a text-style link (DRAFT): "Ready to lock in your build slot? Reserve it with the $1,500 Perfect Fit." Opens the Perfect Fit payment link (live: `https://book.stripe.com/aFa14oa5E1Wv0ZaagJcwg01`; test mode uses a test link, see 7) with `client_reference_id={rid}` when a rid exists. No email or name in the link.
@@ -124,7 +131,7 @@ Both post to Sales Chat (ClickUp channel id `2y90f-7354`) through the ClickUp ch
 
 ## 8. Data contract between the tools
 
-Handoff link (assessment → Permit Guide), no PII: `from=readiness`, `rid`, `model`, `zip`, `qty` (new), `extras`, `clearance`, `turns`, `power`, `distance`. `api/handoff.js` keeps returning only firstName and email for the rid.
+Handoff link (assessment → Permit Guide), no PII: `from=readiness`, `rid`, `model`, `zip`, `qty` (new), `extras`, `clearance`, `turns`, `power`, `distance`, `base` (new, only `existing` or `ground`). `api/handoff.js` keeps returning only firstName and email for the rid.
 
 Airtable: one new field for the pod count (Fred creates it; name agreed during planning). No other new fields.
 
@@ -150,3 +157,4 @@ Airtable: one new field for the pod count (Fred creates it; name agreed during p
 - In Stripe: add a webhook endpoint for `checkout.session.completed` pointing at the Permit Guide's `/api/stripe-webhook`.
 - Approve the DRAFT copy.
 - Tell Peter which about-you questions were dropped (`whoUses`, `mustGetRight`).
+- Tell Chris: quotes from assessment clients with an existing base or level ground drop the gravel pad ($3,450 to $6,900) unless a building permit applies.
