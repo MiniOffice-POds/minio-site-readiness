@@ -254,7 +254,7 @@ describe('createApp', () => {
     app.start(snapshot);
     skipToPlan(root);
     planButton(root, 'Get my full quote').click();
-    expect(text(root)).toContain("We'll save your plan so a Mini·O advisor can pick up where you left off.");
+    expect(text(root)).not.toContain('pick up where you left off');
     expect(root.querySelector('input[type="email"]')).not.toBeNull();
     fillLeadForm(root, 'sam@example.com');
     await flush();
@@ -330,13 +330,20 @@ describe('createApp', () => {
     expect(body(spy, 1).ctaHistory).toEqual(['design', 'talk']);
   });
 
-  it('lead form title does not promise an email', () => {
+  it('lead form asks where to send the quote and says there is no newsletter', () => {
     const { root, app } = setup();
     app.start(snapshot);
     skipToPlan(root);
     planButton(root, 'Get my full quote').click();
-    expect(text(root)).not.toContain('send your plan');
-    expect(text(root.querySelector('.mo-lead__title')!)).toBe('Save your plan');
+    expect(text(root.querySelector('.mo-lead__title')!)).toBe('Where should we send your quote?');
+    expect(text(root)).not.toContain('Save your plan');
+    const privacy = root.querySelector<HTMLElement>('#mo-lead-email-privacy')!;
+    expect(text(privacy)).toBe(
+      'We only use this to send your plan and quote and follow up on your project. No newsletter, no spam.',
+    );
+    const email = root.querySelector<HTMLInputElement>('input[type="email"]')!;
+    expect(email.getAttribute('aria-describedby')).toContain('mo-lead-email-privacy');
+    expect(email.parentElement!.nextElementSibling).toBe(privacy);
   });
 
   it('rejects an invalid email without sending anything', async () => {
