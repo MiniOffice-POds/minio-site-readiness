@@ -131,6 +131,61 @@ Every new client-facing string is a draft until you read it.
 - [ ] Watch the Vercel function logs for the first few real leads, and Cost Notes in Airtable for any "Zoho error".
 - [ ] Spot check that a client who later asks for a quote lands on the same Zoho lead (no duplicate).
 
+## 6. Dec 10 changes (feedback round)
+
+Added after the v4 feedback build. Same rules as above: nothing here is switched on for you. The Permit Guide env variable names match its README.
+
+### Before deploying
+
+- [ ] Airtable: create `Pod Count` (Number, integer) in the Submissions table **before** deploying. Airtable rejects fields it does not know, so a save fails until this exists.
+
+### Permit Guide env (Vercel, Permit Guide project, test first)
+
+- [ ] `PERFECT_FIT_URL`: while `PG_MODE=test`, use a Stripe test-mode link (its path starts with `/test_`). With `PG_MODE=live`, a `/test_` link is rejected. A rejected link hides the button and logs which variable was rejected, so check the logs if the button is missing.
+- [ ] `PHOTO_FORM_URL`: the ClickUp Form link (must start with `https://forms.clickup.com/`).
+- [ ] `CLICKUP_API_TOKEN` and `CLICKUP_WORKSPACE_ID`.
+- [ ] `CLICKUP_SALES_CHANNEL_ID`: use a test channel first. The real Sales Chat is `2y90f-7354`.
+- [ ] `STRIPE_WEBHOOK_SECRET`: the signing secret of the webhook below. Without it `/api/stripe-webhook` returns 500.
+- [ ] `AIRTABLE_PAT` on the Permit Guide is now used by both `/api/handoff` and `/api/stripe-webhook`. A read-only token for this one base is enough. Check it is set before testing the webhook.
+
+### Stripe
+
+- [ ] Create a test-mode payment link for $1,500 (the Perfect Fit) and put it in `PERFECT_FIT_URL`.
+- [ ] Add a webhook to `https://<permit-guide-domain>/api/stripe-webhook` for `checkout.session.completed` (test mode first).
+- [ ] Make one test payment with `?client_reference_id=<a real rid>` on the link. Check the Sales Chat post and the Zoho note.
+
+### ClickUp
+
+- [ ] Sales Chat endpoint: the code uses the v3 endpoint `workspaces/{id}/chat/channels/{id}/messages`. It is marked VERIFY AT LAUNCH. Post one test message to a test channel first. In test mode every message starts with `[TEST] `.
+- [ ] Look at how the posted text renders. The message text is not escaped for markdown, so names or symbols could show oddly.
+- [ ] Create the ClickUp Form. Check that someone with no ClickUp account can upload a photo and a video. Check whether a field can be prefilled from the link.
+
+### Copy for Fred to approve
+
+All DRAFT copy in both tools needs your OK. In particular:
+
+- [ ] The extra caveat line under the opening prices: "Some yards and setups cost more. Your exact price comes in your quote."
+- [ ] The Station plural "Stations".
+- [ ] "Your plan is in your inbox." It shows whenever the Airtable record was saved, even if the email failed. Decide whether that is acceptable.
+- [ ] "Saving your plan", and the "We couldn't save your plan" and "Continue without saving" screens, still use save wording.
+- [ ] In the Permit Guide: the email form still says "pay the deposit right from it", the DIY s-lot heading, and the header still reads "Step N of 4".
+
+### Tell people
+
+- [ ] Tell Peter that "Who will use it most?" and "What must we get right?" are gone.
+- [ ] Tell Chris that quotes now drop the base ($3,450 to $6,900) for an existing base or level ground, except when a building permit applies.
+- [ ] Tell Chris also that on-site assembly results (R0, R2, R3, R5, R6) keep the slab line the same way: dropped for an existing base or level ground unless a building permit applies.
+- [ ] Testers: the browser storage key changed to `minio-assessment-v6`. Clear sessionStorage before walking the preview, or old saved answers will interfere.
+
+### Range check
+
+- [ ] For 3 real yards, check that the verdict range contains the Permit Guide quote for the same answers.
+- [ ] Width note: for clients with truck access but unknown access details, the verdict range can be wide. Example: Sixteen, ZIP 98103, existing slab gives $39,000 to $69,000. This happens because the Permit Guide's later questions (clearance, turns, power, distance) can land on several results. Fred decides whether that width is acceptable.
+
+### Known
+
+- "Continue without saving" after a failed submit opens the Permit Guide without a rid or qty, so the client is asked the pod count again. This was already the case before this round.
+
 ## Known gaps (not blockers, listed so nothing is a surprise)
 
 - A malformed saved v4 session shows an error instead of starting fresh (raised on purpose).
