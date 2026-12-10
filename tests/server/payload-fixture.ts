@@ -21,7 +21,7 @@ export function samplePayload(overrides: Partial<SubmissionPayload> = {}): Submi
     ctaHistory: ['design'],
     snapshot: {
       model: 'sixteen', rotation: 90, yardW: 40, yardD: 30, lot: { shape: 'rect' }, podX: 20, podY: 15,
-      podUse: 'guest', objects: [],
+      podUse: 'guest', qty: 1, objects: [],
     },
     answers, recommendation,
     cost: priceRecommendation(recommendation, location, answers),

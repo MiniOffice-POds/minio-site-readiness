@@ -3,7 +3,7 @@
 // Storage errors are not caught: if sessionStorage fails the client should see it fail.
 import type { Cta, SubmissionPayload } from '../../server/airtable-fields';
 import { MODELS, MULE_TURN_FT } from '../core/data';
-import { handoffUrl, PERMIT_GUIDE_URL } from '../core/handoff';
+import { handoffAnswers, handoffUrl, PERMIT_GUIDE_URL } from '../core/handoff';
 import { lookupLocation } from '../core/location';
 import { leadTime, priceRecommendation } from '../core/pricing';
 import { QUESTION_GROUP, QUESTION_ORDER, visibleQuestions } from '../core/questions';
@@ -198,9 +198,10 @@ export function createApp(root: HTMLElement, deps: AppDeps) {
     render(false);
     if (cta === 'talk') { deps.navigate(TALK_URL); return; }
     const s = current();
+    const { rec } = compute(s);
     // After "Continue without saving" on a first save there is no record id: open the Permit Guide plain.
     deps.navigate(s.recordId
-      ? handoffUrl(PERMIT_GUIDE_URL, s.recordId, compute(s).rec.model, s.answers)
+      ? handoffUrl(PERMIT_GUIDE_URL, s.recordId, handoffAnswers(rec.model, s.snapshot.qty, s.answers, rec.base))
       : PERMIT_GUIDE_URL);
   }
 

@@ -1,15 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { handoffUrl, PERMIT_GUIDE_URL } from '../../src/assessment/core/handoff';
-import type { Answers, ModelId } from '../../src/assessment/core/types';
+import { handoffAnswers, handoffUrl, PERMIT_GUIDE_URL } from '../../src/assessment/core/handoff';
+import type { Answers, BaseKind, ModelId } from '../../src/assessment/core/types';
 
 const RID = 'recABCDEFGHIJKLMN';
-const params = (answers: Answers, model: ModelId = 'sixteen'): URLSearchParams =>
-  new URL(handoffUrl(PERMIT_GUIDE_URL, RID, model, answers)).searchParams;
+const params = (answers: Answers, model: ModelId = 'sixteen', qty = 1, base: BaseKind = 'gravel'): URLSearchParams =>
+  new URL(handoffUrl(PERMIT_GUIDE_URL, RID, handoffAnswers(model, qty, answers, base))).searchParams;
 const keys = (answers: Answers): string[] => Array.from(params(answers).keys());
 
 describe('handoffUrl', () => {
   it('always carries from, rid and model, on the Permit Guide address', () => {
-    const url = new URL(handoffUrl(PERMIT_GUIDE_URL, RID, 'sixteen', {}));
+    const url = new URL(handoffUrl(PERMIT_GUIDE_URL, RID, handoffAnswers('sixteen', 1, {}, 'gravel')));
     expect(PERMIT_GUIDE_URL).toBe('https://minio-permit-guide.vercel.app/');
     expect(url.origin + url.pathname).toBe('https://minio-permit-guide.vercel.app/');
     expect(url.searchParams.get('from')).toBe('readiness');
@@ -128,12 +128,53 @@ describe('handoffUrl', () => {
     });
   });
 
+  describe('qty', () => {
+    it('is written when above 1', () => {
+      expect(params({}, 'sixteen', 3).get('qty')).toBe('3');
+      expect(params({}, 'sixteen', 10).get('qty')).toBe('10');
+    });
+    it('is left out at 1', () => {
+      expect(params({}, 'sixteen', 1).has('qty')).toBe(false);
+    });
+  });
+
+  describe('base', () => {
+    it('is written for an existing base or level ground', () => {
+      expect(params({}, 'sixteen', 1, 'existing').get('base')).toBe('existing');
+      expect(params({}, 'sixteen', 1, 'ground').get('base')).toBe('ground');
+    });
+    it('is left out for gravel and a raised base', () => {
+      expect(params({}, 'sixteen', 1, 'gravel').has('base')).toBe(false);
+      expect(params({}, 'sixteen', 1, 'raised').has('base')).toBe(false);
+    });
+  });
+
+  describe('handoffAnswers', () => {
+    it('returns null for each yes/no field that is left out, and keeps the rest', () => {
+      expect(handoffAnswers('twelve', 2, {}, 'raised')).toEqual({
+        model: 'twelve', qty: 2, zip: null, extras: [],
+        clearance: null, turns: null, power: null, distance: null, base: null,
+      });
+    });
+    it('carries the base only for an existing base or level ground', () => {
+      expect(handoffAnswers('sixteen', 1, {}, 'existing').base).toBe('existing');
+      expect(handoffAnswers('sixteen', 1, {}, 'ground').base).toBe('ground');
+      expect(handoffAnswers('sixteen', 1, {}, 'gravel').base).toBeNull();
+      expect(handoffAnswers('sixteen', 1, {}, 'raised').base).toBeNull();
+    });
+    it('trims the zip and uses the Permit Guide extra names', () => {
+      const h = handoffAnswers('sixteen', 1, { zip: ' 98101 ', inside: ['kitchenette', 'shower'] }, 'gravel');
+      expect(h.zip).toBe('98101');
+      expect(h.extras).toEqual(['3/4 bath', 'Kitchenette']);
+    });
+  });
+
   it('never carries the name, email or phone', () => {
     // The function takes Answers only, so contact details cannot reach it; this guards against a future change.
     const answers = {
       zip: '98101', contact: { email: 'sam@example.com', firstName: 'Samantha', phone: '555-0142' },
     } as Answers;
-    const url = handoffUrl(PERMIT_GUIDE_URL, RID, 'sixteen', answers);
+    const url = handoffUrl(PERMIT_GUIDE_URL, RID, handoffAnswers('sixteen', 1, answers, 'gravel'));
     for (const secret of ['sam@example.com', 'sam%40example.com', 'Samantha', '555-0142', 'email', 'phone', 'name']) {
       expect(url).not.toContain(secret);
     }

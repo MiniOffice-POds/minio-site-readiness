@@ -1,7 +1,7 @@
 // The plan email (spec 13.1): the headline, the steps with who does each, the spec sheet links, the lead
 // time and a "Continue to your quote" link. Client-facing, so no price anywhere.
 // DRAFT for Fred: every string in this file is new client-facing copy. Fred reviews it.
-import { handoffUrl, PERMIT_GUIDE_URL } from '../assessment/core/handoff';
+import { handoffAnswers, handoffUrl, PERMIT_GUIDE_URL } from '../assessment/core/handoff';
 import { planSteps } from '../assessment/ui/plan-copy';
 import { headline } from '../assessment/ui/copy';
 import type { SubmissionPayload } from './airtable-fields';
@@ -46,7 +46,7 @@ export function planEmail(p: SubmissionPayload, siteUrl: string): { subject: str
   const steps = planSteps(rec, p.location);
   const sheets = steps.flatMap((s) => (s.link ? [{ label: s.link.label, href: `${base}/${s.link.href}` }] : []));
   const lead = leadTimeLine(p);
-  const next = handoffUrl(PERMIT_GUIDE_URL, p.recordId, rec.model, p.answers);
+  const next = handoffUrl(PERMIT_GUIDE_URL, p.recordId, handoffAnswers(rec.model, p.snapshot.qty, p.answers, rec.base));
   const name = safeFirstName(p.contact.firstName);
   const greeting = name ? `Hi ${name},` : 'Hi there,';
   const head = headline(rec);

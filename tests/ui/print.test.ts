@@ -10,7 +10,7 @@ import type { Answers, PlannerSnapshot } from '../../src/assessment/core/types';
 import { FIXTURES } from './fixtures';
 
 const snapshot: PlannerSnapshot = {
-  model: 'sixteen', rotation: 0, yardW: 40, yardD: 30, lot: { shape: 'rect' }, podX: 20, podY: 15, podUse: 'office', objects: [],
+  model: 'sixteen', rotation: 0, yardW: 40, yardD: 30, lot: { shape: 'rect' }, podX: 20, podY: 15, podUse: 'office', qty: 1, objects: [],
 };
 
 function view(answers: Answers, zip: string | null = null): PrintView {

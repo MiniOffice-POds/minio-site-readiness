@@ -10,6 +10,8 @@ export interface PlannerSnapshot {
   model: ModelId; rotation: 0 | 90; yardW: number; yardD: number; lot: LotShape;
   podX: number; podY: number; // pod centre, feet
   podUse: PodUse; objects: YardObject[];
+  /** How many pods, an integer from 1 to 10. */
+  qty: number;
 }
 export type InsideItem = 'half' | 'shower' | 'kitchenette' | 'none' | 'unsure';
 export type Band = 'lt25' | '25to50' | '50to100' | 'gt100' | 'unsure';
