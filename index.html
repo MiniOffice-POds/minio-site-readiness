@@ -1220,6 +1220,35 @@
       color: var(--white);
     }
 
+    /* DRAFT for Fred: pod count stepper added in v4. The drawing still shows one pod. */
+    .qty-stepper {
+      display: grid;
+      grid-template-columns: 42px 1fr 42px;
+      gap: 8px;
+      align-items: center;
+    }
+    .qty-btn {
+      height: 42px;
+      border: 1.5px solid rgba(147, 152, 165, 0.35);
+      border-radius: 8px;
+      background: var(--white);
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 18px;
+      font-weight: 500;
+      color: var(--dark-blue);
+      cursor: pointer;
+      transition: all 0.15s;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .qty-btn:disabled { opacity: 0.4; cursor: default; }
+    .qty-count {
+      text-align: center;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--dark-blue);
+    }
+
     /* ── PLANNER: YARD OBJECT PICKER ────────────────────────── */
     .yard-obj-grid {
       display: grid;
@@ -1417,6 +1446,16 @@
           </div>
 
           <div>
+            <!-- DRAFT for Fred -->
+            <div class="control-label" id="qty-label-sidebar">How many pods?</div>
+            <div class="qty-stepper" role="group" aria-labelledby="qty-label-sidebar">
+              <button class="qty-btn" type="button" data-qty-step="-1" aria-label="One pod fewer" disabled>&minus;</button>
+              <span class="qty-count" aria-live="polite">1</span>
+              <button class="qty-btn" type="button" data-qty-step="1" aria-label="One pod more">+</button>
+            </div>
+          </div>
+
+          <div>
             <div class="control-label">Yard size</div>
             <div class="yard-dim-row">
               <div class="dim-field">
@@ -1560,6 +1599,15 @@
             <div class="sheet-handle"><div class="sheet-handle-bar"></div></div>
             <div class="sheet-inner">
               <div>
+                <!-- DRAFT for Fred -->
+                <div class="control-label" id="qty-label-mobile">How many pods?</div>
+                <div class="qty-stepper" role="group" aria-labelledby="qty-label-mobile">
+                  <button class="qty-btn" type="button" data-qty-step="-1" aria-label="One pod fewer" disabled>&minus;</button>
+                  <span class="qty-count" aria-live="polite">1</span>
+                  <button class="qty-btn" type="button" data-qty-step="1" aria-label="One pod more">+</button>
+                </div>
+              </div>
+              <div>
                 <div class="control-label">Yard size</div>
                 <div class="yard-dim-row">
                   <div class="dim-field">
@@ -1683,8 +1731,8 @@ const STEPS = [
 
 const TOTAL_STEPS = STEPS.length;
 // Holds only currentStep. Screen 2 keeps its own state (answers, planner snapshot).
-// Not the same key as screen 2's ('minio-assessment-v4'). Older keys are never read.
-const STORAGE_KEY = 'minio-assessment-v4-planner';
+// Not the same key as screen 2's ('minio-assessment-v5'). Older keys are never read.
+const STORAGE_KEY = 'minio-assessment-v5-planner';
 
 /* ── STATE ────────────────────────────────────────────────── */
 let state = {
@@ -1822,6 +1870,7 @@ const planner = {
   podX:        0,
   podY:        0,
   podUse:      'office',
+  qty:         1,       // pods ordered, 1 to 10; the drawing still shows one
   scale:       1,
   offsetX:     0,
   offsetY:     0,
@@ -1845,6 +1894,7 @@ function buildSnapshot() {
     podX:     planner.podX,
     podY:     planner.podY,
     podUse:   planner.podUse,
+    qty:      planner.qty,
     objects:  planner.objects.map(({ type, x, y, w, h }) => ({ type, x, y, w, h })),
   };
 }
@@ -1855,6 +1905,9 @@ function restorePlanner(s) {
   if (!s.lot || (s.lot.shape !== 'rect' && s.lot.shape !== 'L')) {
     throw new Error('Saved plan has no valid lot shape');
   }
+  if (!Number.isInteger(s.qty) || s.qty < 1 || s.qty > 10) {
+    throw new Error('Saved plan has an invalid pod count: ' + s.qty);
+  }
   planner.yardW = s.yardW;
   planner.yardD = s.yardD;
   planner.lot = { ...s.lot };
@@ -1864,6 +1917,7 @@ function restorePlanner(s) {
   selectPod(pod.id);
   setRotation(s.rotation);
   setPodUse(s.podUse);
+  setQty(s.qty);
   planner.podX = s.podX;
   planner.podY = s.podY;
   planner.objects = s.objects.map(o => {
@@ -2490,6 +2544,21 @@ function setPodUse(use) {
 
 document.querySelectorAll('.pod-use-btn').forEach(btn =>
   btn.addEventListener('click', () => setPodUse(btn.dataset.use)));
+
+/* ── POD COUNT ─────────────────────────────────────────── */
+// Shows the count in every copy of the stepper (sidebar and phone sheet).
+function setQty(n) {
+  if (!Number.isInteger(n) || n < 1 || n > 10) throw new Error('Pod count must be a whole number from 1 to 10: ' + n);
+  planner.qty = n;
+  document.querySelectorAll('.qty-count').forEach(el => { el.textContent = String(n); });
+  document.querySelectorAll('.qty-btn').forEach(btn => {
+    const next = n + Number(btn.dataset.qtyStep);
+    btn.disabled = next < 1 || next > 10;
+  });
+}
+
+document.querySelectorAll('.qty-btn').forEach(btn =>
+  btn.addEventListener('click', () => setQty(planner.qty + Number(btn.dataset.qtyStep))));
 
 /* ── YARD OBJECT BUTTONS ───────────────────────────────── */
 document.querySelectorAll('.add-obj-btn').forEach(btn =>

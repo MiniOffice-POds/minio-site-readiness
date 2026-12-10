@@ -34,6 +34,14 @@ describe('syncZoho', () => {
     expect(String(sent['content'])).toContain(`rid=${REC_ID}`);
   });
 
+  it('writes the pod count on the new lead as a string, like the Permit Guide', async () => {
+    const z = fakeZoho();
+    const p = samplePayload();
+    await syncZoho({ ...p, snapshot: { ...p.snapshot, qty: 3 } }, REC_ID, true, ZOHO_ENV, z.fn);
+    const lead = (z.only(/\/Leads$/)[0]!.body as Body).data[0]!;
+    expect(lead['Amount_of_Pods']).toBe('3');
+  });
+
   it('update path: finds the existing lead, adds a note, sends no email', async () => {
     const z = fakeZoho({ existingLeadId: 'old9' });
     const res = await syncZoho(samplePayload({ recordId: REC_ID }), REC_ID, false, ZOHO_ENV, z.fn);

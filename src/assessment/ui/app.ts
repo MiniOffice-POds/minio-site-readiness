@@ -24,7 +24,7 @@ export interface AppDeps {
 }
 
 // Bump the key whenever Answers or the visibility rules change: restore() throws on a hidden current question.
-const STORAGE_KEY = 'minio-assessment-v4';
+const STORAGE_KEY = 'minio-assessment-v5';
 const SUBMIT_URL = '/api/submit';
 const TALK_URL = 'https://minioffice.co/lets-talk';
 

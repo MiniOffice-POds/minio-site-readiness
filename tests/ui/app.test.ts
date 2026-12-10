@@ -10,7 +10,7 @@ const snapshot: PlannerSnapshot = {
   model: 'sixteen', rotation: 0, yardW: 40, yardD: 30, lot: { shape: 'rect' }, podX: 20, podY: 15, podUse: 'office', qty: 1, objects: [],
 };
 const REC_ID = 'recAAAAAAAAAAAAAA';
-const STORAGE_KEY = 'minio-assessment-v4';
+const STORAGE_KEY = 'minio-assessment-v5';
 
 function fakeStorage(): Storage {
   const map = new Map<string, string>();
@@ -632,6 +632,16 @@ describe('createApp', () => {
   it('a minio-assessment-v3 session is ignored', () => {
     const storage = fakeStorage();
     storage.setItem('minio-assessment-v3', JSON.stringify({ snapshot, answers: { truckAccess: 'yes' }, currentId: 'truckAccess' }));
+    const { app } = setup({ storage });
+    expect(app.restore()).toBeNull();
+  });
+
+  it('a minio-assessment-v4 session is ignored', () => {
+    const storage = fakeStorage();
+    storage.setItem('minio-assessment-v4', JSON.stringify({
+      snapshot, answers: { truckAccess: 'yes' }, currentId: 'truckAccess',
+      contact: { email: '', firstName: '', phone: '' }, recordId: null, ctaHistory: [],
+    }));
     const { app } = setup({ storage });
     expect(app.restore()).toBeNull();
   });

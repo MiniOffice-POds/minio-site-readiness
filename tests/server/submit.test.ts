@@ -440,4 +440,20 @@ describe('buildFields', () => {
     expect(f['Pod Use']).toBe('Office');
     expect(f['Pod Orientation']).toBe('0°');
   });
+
+  it('writes the pod count', () => {
+    const p = payload();
+    expect(buildFields({ ...p, snapshot: { ...p.snapshot, qty: 3 } }, true)['Pod Count']).toBe(3);
+    expect(buildFields(p, false)['Pod Count']).toBe(1);
+  });
+
+  it('throws on a pod count that is not a whole number from 1 to 10', () => {
+    const p = payload();
+    for (const qty of [0, 11, 2.5, NaN, -1]) {
+      expect(() => buildFields({ ...p, snapshot: { ...p.snapshot, qty } }, true)).toThrow(`Invalid pod count: ${qty}`);
+    }
+    const missing: Partial<typeof p.snapshot> = { ...p.snapshot };
+    delete missing.qty;
+    expect(() => buildFields({ ...p, snapshot: missing as typeof p.snapshot }, true)).toThrow('Invalid pod count: undefined');
+  });
 });

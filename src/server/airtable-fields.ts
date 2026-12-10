@@ -41,6 +41,8 @@ export function buildFields(
 ): Record<string, FieldValue> {
   const model = MODELS[p.snapshot.model];
   if (!model) throw new Error(`Unknown pod model: ${String(p.snapshot.model)}`);
+  const qty = p.snapshot.qty;
+  if (!Number.isInteger(qty) || qty < 1 || qty > 10) throw new Error(`Invalid pod count: ${String(qty)}`);
 
   const now = new Date().toISOString();
   const fields: Record<string, FieldValue> = {
@@ -53,6 +55,7 @@ export function buildFields(
     'In Coverage': p.location?.inCoverage ?? false,
 
     'Pod Model': `The ${model.name}`,
+    'Pod Count': qty,
     'Pod Use': label(POD_USE_LABEL, p.snapshot.podUse, 'pod use'),
     'Yard Dimensions': `${p.snapshot.yardW} x ${p.snapshot.yardD} ft`,
     'Pod Orientation': p.snapshot.rotation === 90 ? '90°' : '0°',

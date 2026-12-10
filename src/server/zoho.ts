@@ -105,6 +105,7 @@ function leadFor(p: SubmissionPayload, mode: 'test' | 'live'): Json {
     Email: email,
     Phone: p.contact.phone.trim() || undefined,
     Zip_Code: p.answers.zip || undefined,
+    Amount_of_Pods: String(p.snapshot.qty), // a string, as the Permit Guide writes it
     Country: p.location ? (p.location.country === 'CA' ? 'Canada' : 'United States') : undefined,
     Owner: { id: ownerId(mode, p.location?.factory) },
     Lead_Sourcing: 'Inbound',
