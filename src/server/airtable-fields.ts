@@ -1,11 +1,13 @@
-// Shared by netlify/functions/submit.ts: turns one plan submission into the
+// Shared by submit-handler.ts: turns one plan submission into the
 // Airtable "Submissions" field values. Pure code, no network.
 import { MODELS } from '../assessment/core/data';
 import type {
   Answers, CostSummary, LeadTime, Location, PlannerSnapshot, PodUse, Recommendation,
 } from '../assessment/core/types';
 
-export type Cta = 'design' | 'talk' | 'save';
+export type Cta = 'design' | 'talk';
+/** Every cta the client can send. 'save' ("Save my plan") was removed in v4 and is unknown like any other. */
+export const CTAS: readonly Cta[] = ['design', 'talk'];
 
 export interface SubmissionPayload {
   recordId?: string;
@@ -25,9 +27,6 @@ const POD_USE_LABEL: Record<PodUse, string> = {
 const BATHROOM_LABEL: Record<Recommendation['bathroom'], string> = {
   none: 'None', half: 'Half bath', shower: 'Shower',
 };
-const DOOR_LABEL: Record<Recommendation['door'], string> = {
-  standard: 'Standard', flipped: 'Flipped',
-};
 
 function label<K extends string>(table: Record<K, string>, key: K, what: string): string {
   const value = table[key];
@@ -44,12 +43,16 @@ export function buildFields(
 ): Record<string, FieldValue> {
   const model = MODELS[p.snapshot.model];
   if (!model) throw new Error(`Unknown pod model: ${String(p.snapshot.model)}`);
+  const qty = p.snapshot.qty;
+  if (!Number.isInteger(qty) || qty < 1 || qty > 10) throw new Error(`Invalid pod count: ${String(qty)}`);
+
+  if (!Array.isArray(p.ctaHistory)) throw new Error('ctaHistory must be a list');
+  for (const cta of p.ctaHistory) {
+    if (!CTAS.includes(cta)) throw new Error(`Unknown cta: ${String(cta)}`);
+  }
 
   const now = new Date().toISOString();
   const fields: Record<string, FieldValue> = {
-    'Email': p.contact.email,
-    'First Name': p.contact.firstName ?? '',
-    'Phone': p.contact.phone ?? '',
     'Last Updated': now,
     'Buttons Clicked': p.ctaHistory.join(', '),
 
@@ -59,6 +62,7 @@ export function buildFields(
     'In Coverage': p.location?.inCoverage ?? false,
 
     'Pod Model': `The ${model.name}`,
+    'Pod Count': qty,
     'Pod Use': label(POD_USE_LABEL, p.snapshot.podUse, 'pod use'),
     'Yard Dimensions': `${p.snapshot.yardW} x ${p.snapshot.yardD} ft`,
     'Pod Orientation': p.snapshot.rotation === 90 ? '90°' : '0°',
@@ -66,16 +70,22 @@ export function buildFields(
     'Recommended Method': p.readable.method,
     'Base': p.readable.base,
     'Bathroom': label(BATHROOM_LABEL, p.recommendation.bathroom, 'bathroom'),
-    'Door': label(DOOR_LABEL, p.recommendation.door, 'door'),
 
     'Lead Time': p.readable.leadTime,
     'To Check': p.readable.toCheck,
     'Answers': p.readable.answers,
     'Planner Snapshot': JSON.stringify(p.snapshot),
-    'Assessment Version': 'v3',
+    'Assessment Version': 'v4',
   };
 
-  if (isCreate) fields['Submission Date'] = now;
+  if (isCreate) {
+    fields['Submission Date'] = now;
+    // Contact details are written on create only. The record id travels in links and forwarded emails, so
+    // whoever holds it must not be able to change whose record it is. A rep changes contact details by hand.
+    fields['Email'] = p.contact.email;
+    fields['First Name'] = p.contact.firstName ?? '';
+    fields['Phone'] = p.contact.phone ?? '';
+  }
 
   // A field that no longer applies is cleared on an update, so an earlier save's figure doesn't
   // linger in the record. A new record simply leaves it out.

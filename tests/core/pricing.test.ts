@@ -5,13 +5,13 @@ import { recommend } from '../../src/assessment/core/rules';
 import type { Answers, CostLine, CostSummary, Location, PlannerSnapshot, Recommendation } from '../../src/assessment/core/types';
 
 const snapshot: PlannerSnapshot = {
-  model: 'sixteen', rotation: 0, yardW: 40, yardD: 30, podX: 20, podY: 15, podUse: 'office', objects: [],
+  model: 'sixteen', rotation: 0, yardW: 40, yardD: 30, lot: { shape: 'rect' }, podX: 20, podY: 15, podUse: 'office', qty: 1, objects: [],
 };
 
 function rec(overrides: Partial<Recommendation> = {}): Recommendation {
   return {
     model: 'sixteen', method: 'tiltTrailer', craneFrom: null, base: 'gravel',
-    methodReason: null, baseReason: null, bathroom: 'none', door: 'standard',
+    methodReason: null, baseReason: null, bathroom: 'none', kitchenette: false, amps: 30, door: 'standard',
     ramps: false, takeDown: null, hardSurface: false, toCheck: [], notes: [], ...overrides,
   };
 }
@@ -99,6 +99,13 @@ describe('priceRecommendation', () => {
     expect(line(s, 'base')).toMatchObject({ low: 0, high: 0, reference: false });
   });
 
+  it('grass or dirt on flat ground is a zero base line, in any region', () => {
+    for (const l of [loc('98101'), null]) {
+      const s = priceRecommendation(rec({ base: 'ground' }), l, {});
+      expect(line(s, 'base')).toMatchObject({ low: 0, high: 0, reference: false });
+    }
+  });
+
   it('quoted shipping', () => {
     const s = priceRecommendation(rec(), loc('96813'), {});
     expect(line(s, 'shipping')).toBeUndefined();
@@ -171,7 +178,7 @@ describe('priceRecommendation', () => {
   });
 
   it('plumbing is priced at the 25-50 ft band with no distance question', () => {
-    const rec = recommend(snapshot, { bathroom: 'half' });
+    const rec = recommend(snapshot, { inside: ['half'] });
     const s = priceRecommendation(rec, loc('98101'), {});
     if (s.mode !== 'range') throw new Error('expected range');
     const p = s.lines.find(l => l.id === 'plumbing')!;

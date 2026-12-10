@@ -28,15 +28,6 @@
 .mo-card__pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .mo-pill { padding: 4px 12px; border: 1px solid var(--mo-line); border-radius: 999px; background: #f7f8f9; font-size: 14px; }
 
-.mo-card__cost { margin-top: 0; margin-bottom: 4px; font-size: 20px; font-weight: 600; }
-.mo-card__side { margin-top: 0; margin-bottom: 4px; padding: 0; list-style: none; font-weight: 600; }
-.mo-card__disclaimer { margin-top: 4px; margin-bottom: 12px; color: var(--mo-muted); font-size: 14px; }
-
-.mo-card__breakdown { margin-bottom: 12px; font-size: 14px; }
-.mo-card__breakdown summary { cursor: pointer; color: var(--mo-muted); }
-.mo-card__breakdown ul { margin: 8px 0 0; padding: 0; list-style: none; }
-.mo-card__breakdown li { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; border-bottom: 1px solid var(--mo-line); }
-
 .mo-card__lead, .mo-card__coverage { margin-top: 0; margin-bottom: 8px; font-size: 14px; }
 .mo-card__coverage { color: var(--mo-muted); }
 
@@ -48,8 +39,6 @@
 .mo-card a, .mo-linkbtn { color: var(--mo-red); }
 .mo-linkbtn { padding: 0; border: 0; background: none; font: inherit; text-decoration: underline; cursor: pointer; }
 
-.mo-card__actions, .mo-card__bar-actions { display: flex; gap: 8px; }
-.mo-card__actions { margin-top: 16px; }
 .mo-btn {
   flex: 1; padding: 12px 16px; border-radius: 8px; border: 2px solid var(--mo-red);
   font: inherit; font-weight: 600; cursor: pointer;
@@ -69,7 +58,6 @@
     background: #fff; border-top: 1px solid var(--mo-line); box-shadow: 0 -4px 16px rgba(0, 0, 0, .12);
   }
   .mo-card[data-open="true"] .mo-card__body { display: block; }
-  .mo-card__body > .mo-card__actions { display: none; }
   .mo-card__photo { height: 140px; border-radius: 0; }
 
   .mo-card__bar {
@@ -78,15 +66,13 @@
     border-top: 1px solid var(--mo-line); box-shadow: 0 -2px 8px rgba(0, 0, 0, .08);
   }
   .mo-card__toggle {
-    display: grid; grid-template-columns: 1fr auto; gap: 0 12px; width: 100%; margin-bottom: 8px;
+    display: grid; grid-template-columns: 1fr auto; gap: 0 12px; width: 100%; margin-bottom: 0;
     padding: 0; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer;
   }
   .mo-card__bar-model { font-weight: 600; }
   .mo-card__bar-more { grid-row: 1; grid-column: 2; color: var(--mo-muted); font-size: 14px; }
-  .mo-card__bar-cost { grid-column: 1 / -1; font-size: 14px; }
   .mo-card__bar-change {
     margin: 0 0 8px; padding: 6px 8px; font-size: 13px; line-height: 1.35;
     background: #fff4f5; border-left: 3px solid var(--mo-red); border-radius: 4px;
   }
-  .mo-card__bar .mo-btn { padding: 10px 12px; }
 }

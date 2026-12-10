@@ -2,13 +2,12 @@
 // have no construction knowledge. Fred reviews every string here.
 import { KIT_ACCESS_FT, MODELS } from '../core/data';
 import type {
-  BaseKind, CostSummary, LeadTime, Location, Method, ModelId, NoteCode, ReasonCode, Recommendation,
+  BaseKind, LeadTime, Location, Method, ModelId, NoteCode, ReasonCode, Recommendation,
   SideItem, ToCheckCode,
 } from '../core/types';
 
-export const NO_ZIP_TEXT = 'Add your ZIP code to see delivery and local prices.';
-export const TALK_COST_TEXT = "We'll work this out with you";
-export const PRICE_DISCLAIMER = "Your pod's price comes from the configurator. This is what goes on top of it.";
+// DRAFT for Fred: reworded because Your plan and the card no longer show a price (spec 6.5)
+export const NO_ZIP_TEXT = 'Add your ZIP code to see what delivery looks like where you are.';
 
 /** "The Sixteen". MODELS[model].name is the bare name ("Sixteen"). */
 export function modelName(model: ModelId): string {
@@ -35,6 +34,44 @@ export function headline(rec: Recommendation): string {
   return `You can have a ${MODELS[rec.model].name} ${METHOD_PHRASE[rec.method]}${onto}. You'll need ${list}.`;
 }
 
+// ---- The verdict screen (spec 5.4). The only screen besides the opening one that shows a price. ----
+
+// DRAFT for Fred
+/** "Good news: The Sixteen works in your yard.", with the count of things to confirm, or the talk line. */
+export function verdictHeadline(rec: Recommendation): string {
+  if (rec.method === 'talk') return "Your yard needs a closer look. Let's talk it through.";
+  const n = rec.toCheck.length;
+  if (n === 0) return `Good news: ${modelName(rec.model)} works in your yard.`;
+  return `Good news: ${modelName(rec.model)} can work in your yard, with ${n} ${n === 1 ? 'thing' : 'things'} to confirm.`;
+}
+
+// DRAFT for Fred
+const BASE_CHECK: Record<BaseKind, string> = {
+  existing: 'Your existing base works',
+  ground: 'Level ground, no pad needed',
+  gravel: 'Sits on a gravel pad',
+  raised: 'Needs a raised base',
+};
+
+// DRAFT for Fred
+/** The green checks: the fit, how it gets there (left out for talk), the base and the power. 3 or 4 items. */
+export function verdictChecks(rec: Recommendation): string[] {
+  const checks = ['Fits the space you drew'];
+  if (rec.method !== 'talk') {
+    const phrase = METHOD_PHRASE[rec.method];
+    checks.push(phrase.charAt(0).toUpperCase() + phrase.slice(1));
+  }
+  checks.push(BASE_CHECK[rec.base], `${rec.amps}A power`);
+  return checks;
+}
+
+// DRAFT for Fred
+export const VERDICT_CONFIRM_TITLE = 'To confirm';
+// DRAFT for Fred
+export const VERDICT_SAVED_LINE = 'Your plan is in your inbox.';
+// DRAFT for Fred
+export const VERDICT_PLAN_SUMMARY = 'See your step-by-step plan';
+
 export const REP_LIST_TITLE = "We'll check these with you on the call";
 /** Under the rep list in Your plan, when Let's talk is the primary button (spec 6.5). */
 export const TALK_FIRST_LINE = "Book a call and we'll go over these with you.";
@@ -51,6 +88,7 @@ const BASE_PILL: Record<BaseKind, string> = {
   gravel: 'gravel pad',
   existing: 'your existing base',
   raised: 'raised base, priced in person',
+  ground: 'right on the ground', // DRAFT for Fred: new wording for a pod with no gravel pad
 };
 
 export function pillText(rec: Recommendation): { delivery: string; base: string } {
@@ -79,11 +117,15 @@ export function reasonText(code: ReasonCode): string {
       return 'you already have a base where the pod will go';
     case 'steepGround':
       return 'the ground at your spot is too steep for a gravel pad';
+    case 'surfaceGround':
+      // DRAFT for Fred: new wording for a pod with no gravel pad
+      return 'your spot is flat grass or dirt';
   }
 }
 
 export function toCheckText(code: ToCheckCode): string {
   switch (code) {
+    case 'budget': return 'Talk through budget and options, e.g. a smaller pod';
     case 'zip': return 'Your ZIP code';
     case 'truckAccess': return 'Whether a truck can drive up to the spot';
     case 'pathWidth': return 'How wide the narrowest point on the way in is';
@@ -96,7 +138,12 @@ export function toCheckText(code: ToCheckCode): string {
     case 'kitAccess': return 'Whether there is a way in wide enough for a kit';
     case 'existingBase': return 'What base is already where the pod will go';
     case 'groundFlat': return 'Whether the ground at the spot is flat enough';
-    case 'bathroom': return 'Whether the pod will have a bathroom';
+    case 'surface': return 'What the flat ground at the spot is (grass, dirt or something else)';
+    case 'when': return 'When the client wants the pod in place';
+    case 'otherQuote': return 'Has another quote';
+    case 'accessNotes': return 'Notes on the way in';
+    case 'timing': return 'Timing: client wants it as soon as possible';
+    case 'inside': return 'What the pod will have inside (not sure yet)';
     case 'panelDistance': return 'How far the electrical panel is from the spot';
     case 'panelRoute': return 'What the wiring route from the panel to the spot crosses';
     case 'baseSlab': return 'Whether your slab or patio is big enough and level';
@@ -105,7 +152,8 @@ export function toCheckText(code: ToCheckCode): string {
   }
 }
 
-export function noteText(code: NoteCode): string {
+/** `lead` is needed for the 'timing' note only. */
+export function noteText(code: NoteCode, lead?: LeadTime): string {
   switch (code) {
     case 'softGround':
       return 'Soft ground can get marked by the delivery. Stop watering the area a week before.';
@@ -115,6 +163,11 @@ export function noteText(code: NoteCode): string {
       return "Unloading isn't included in shipping, so you or your contractor unload the kit. It also needs dry storage while it waits for assembly.";
     case 'clearance':
       return 'Leave about 3 ft clear around the pod for installation and service.';
+    case 'timing': {
+      if (lead === undefined) throw new Error("noteText: the 'timing' note needs the lead time");
+      const weeks = lead.minWeeks === lead.maxWeeks ? `${lead.minWeeks}` : `${lead.minWeeks} to ${lead.maxWeeks}`;
+      return `Our build time is about ${weeks} weeks after we receive payment. We'll talk through timing on the call.`;
+    }
   }
 }
 
@@ -123,15 +176,42 @@ export function formatMoney(n: number): string {
   return `$${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
 }
 
-/** "$X – $Y", one figure when low = high, "+" suffix for "and up". */
+/** The prebuilt pod price, the pod line of the vendored Permit Guide engine (a test checks they match). */
+export const STARTS_AT: Record<ModelId, number> = { twelve: 28450, sixteen: 33900, station: 61500 };
+
+/**
+ * The average project price, delivered and set up. Source: Fred's ClickUp order data, 2026-12-10,
+ * rounded to the nearest $1k: Twelve 8 orders, Sixteen 31 orders, Station 7 orders.
+ */
+export const AVERAGE: Record<ModelId, number> = { twelve: 36000, sixteen: 49000, station: 83000 };
+
+function checkQty(qty: number): void {
+  if (!Number.isInteger(qty) || qty < 1) throw new Error(`Pod count must be a whole number from 1: ${qty}`);
+}
+
+// DRAFT for Fred: the opening price screen (spec 5.1). The plural adds an "s" to the model name ("2 Stations").
+/** "The Sixteen starts at $33,900." or "2 Sixteens start at $67,800." */
+export function startsAtLine(model: ModelId, qty: number): string {
+  checkQty(qty);
+  const name = MODELS[model].name;
+  return qty === 1
+    ? `The ${name} starts at ${formatMoney(STARTS_AT[model])}.`
+    : `${qty} ${name}s start at ${formatMoney(STARTS_AT[model] * qty)}.`;
+}
+
+// DRAFT for Fred: the opening price screen (spec 5.1).
+/** "Most Sixteen projects average around $49,000, delivered and set up." or, for several pods, the average times the count. */
+export function averageLine(model: ModelId, qty: number): string {
+  checkQty(qty);
+  return qty === 1
+    ? `Most ${MODELS[model].name} projects average around ${formatMoney(AVERAGE[model])}, delivered and set up.`
+    : `For ${qty} pods, that is around ${formatMoney(AVERAGE[model] * qty)}, delivered and set up.`;
+}
+
+/** "$X – $Y", one figure when low = high, "+" suffix for "and up". For the rep and Airtable only. */
 export function rangeText(low: number, high: number, andUp: boolean): string {
   const figures = low === high ? formatMoney(low) : `${formatMoney(low)} – ${formatMoney(high)}`;
   return andUp ? `${figures}+` : figures;
-}
-
-export function costLineText(s: CostSummary): string {
-  if (s.mode === 'talk') return TALK_COST_TEXT;
-  return `Delivery and site prep: ${rangeText(s.low, s.high, s.andUp)}`;
 }
 
 export function sideItemText(item: SideItem): string {
@@ -156,7 +236,8 @@ export function coverageText(location: Location | null): string {
   if (location === null) return NO_ZIP_TEXT;
   return location.inCoverage
     ? 'Mini·O arranges local contractors in your area.'
-    : "We don't arrange contractors in your area yet. These prices are a reference for your own contractor.";
+    // DRAFT for Fred: reworded because the plan no longer shows prices
+    : "We don't arrange contractors in your area yet. Your plan is a guide for your own contractor.";
 }
 
 const METHOD_CHANGE: Record<Method, string> = {
@@ -171,6 +252,7 @@ const BASE_CHANGE: Record<BaseKind, string> = {
   gravel: 'a gravel pad',
   existing: 'your existing base',
   raised: 'a raised base',
+  ground: 'the ground', // DRAFT for Fred: new wording for a pod with no gravel pad
 };
 
 // Used when a change goes back to the starting option and so has no reason code.

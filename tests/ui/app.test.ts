@@ -2,15 +2,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createApp } from '../../src/assessment/ui/app';
 import { questionCopy } from '../../src/assessment/ui/questions-copy';
-import { headline, toCheckText } from '../../src/assessment/ui/copy';
-import { recommend } from '../../src/assessment/core/rules';
+import { averageLine, headline, startsAtLine, toCheckText, verdictHeadline } from '../../src/assessment/ui/copy';
+import { rangeSentence } from '../../src/assessment/ui/verdict-view';
+import { handoffAnswers } from '../../src/assessment/core/handoff';
+import { verdictRange } from '../../src/assessment/core/verdict-range';
+import { recommend, minClearance } from '../../src/assessment/core/rules';
 import type { Answers, ModelId, PlannerSnapshot, QuestionId } from '../../src/assessment/core/types';
 
 const snapshot: PlannerSnapshot = {
-  model: 'sixteen', rotation: 0, yardW: 40, yardD: 30, podX: 20, podY: 15, podUse: 'office', objects: [],
+  model: 'sixteen', rotation: 0, yardW: 40, yardD: 30, lot: { shape: 'rect' }, podX: 20, podY: 15, podUse: 'office', qty: 1, objects: [],
 };
 const REC_ID = 'recAAAAAAAAAAAAAA';
-const STORAGE_KEY = 'minio-assessment-v3';
+const STORAGE_KEY = 'minio-assessment-v6';
 
 function fakeStorage(): Storage {
   const map = new Map<string, string>();
@@ -38,9 +41,8 @@ function setup(over: { fetchFn?: typeof fetch; storage?: Storage } = {}) {
   const storage = over.storage ?? fakeStorage();
   const fetchFn = over.fetchFn ?? (vi.fn(async () => reply(200, { id: REC_ID })) as unknown as typeof fetch);
   const navigate = vi.fn();
-  const print = vi.fn();
-  const app = createApp(root, { fetchFn, storage, navigate, print });
-  return { root, storage, fetchFn: fetchFn as unknown as ReturnType<typeof vi.fn>, navigate, print, app };
+  const app = createApp(root, { fetchFn, storage, navigate });
+  return { root, storage, fetchFn: fetchFn as unknown as ReturnType<typeof vi.fn>, navigate, app };
 }
 
 function button(root: HTMLElement, label: string): HTMLButtonElement {
@@ -49,29 +51,64 @@ function button(root: HTMLElement, label: string): HTMLButtonElement {
   return b;
 }
 
-/** The card's buttons exist twice (full card and phone bar); the first is enough. */
+/** The card's buttons (Switch to, Adjust in the yard planner). */
 const cardButton = (root: HTMLElement, label: string) => button(root.querySelector<HTMLElement>('.mo-card')!, label);
+
+/** The call-to-action buttons live on the verdict screen only. */
+const planButton = (root: HTMLElement, label: string) => button(root.querySelector<HTMLElement>('.mo-verdict')!, label);
 
 function choose(root: HTMLElement, id: QuestionId, value: string, model: ModelId = 'sixteen'): void {
   const label = questionCopy(id, model).options.find((o) => o.value === value)?.label;
   if (!label) throw new Error(`no option ${value} for ${id}`);
-  button(root, label).click();
+  // The price screen has three groups and two "Yes" buttons, so each choice is looked up in its own group.
+  const group = root.querySelector<HTMLElement>(`[data-question="${id}"]`);
+  if (!group) throw new Error(`no options for ${id} on screen`);
+  button(group, label).click();
 }
 
-/** Skips the ZIP and answers the bathroom question, so the next question is the truck one. */
+/** Ticks these options on the "What will the pod have inside?" question and presses Next. */
+function chooseInside(root: HTMLElement, values: string[], model: ModelId = 'sixteen'): void {
+  for (const value of values) {
+    const label = questionCopy('inside', model).options.find((o) => o.value === value)?.label;
+    if (!label) throw new Error(`no option ${value} for inside`);
+    const box = Array.from(root.querySelectorAll<HTMLInputElement>('.mo-q__check input')).find((i) => i.parentElement?.textContent === label);
+    if (!box) throw new Error(`no checkbox "${label}"`);
+    box.click();
+  }
+  button(root, 'Next').click();
+}
+
+/** Picks when and other quotes on the price screen, then Continue. */
+function aboutYou(root: HTMLElement, when = 'exploring'): void {
+  choose(root, 'when', when);
+  choose(root, 'otherQuote', 'no');
+  button(root, 'Continue').click();
+}
+
+/** Answers the price screen, skips the ZIP and answers the bathroom question, so the next question is the truck one. */
 function toTruck(root: HTMLElement): void {
+  choose(root, 'budget', 'yes');
+  aboutYou(root);
   button(root, 'Skip for now').click();
-  choose(root, 'bathroom', 'none');
+  chooseInside(root, ['none']);
 }
 
 /** The shortest way through: a truck reaches the spot, which already has a slab. */
-const SHORT_ANSWERS: Answers = { bathroom: 'none', truckAccess: 'yes', existingBase: 'slab', panelDistance: 'lt25', panelRoute: 'soft' };
+const SHORT_ANSWERS: Answers = { inside: ['none'], truckAccess: 'yes', existingBase: 'slab', panelDistance: 'lt25', panelRoute: 'soft' };
 function answerAll(root: HTMLElement): void {
   toTruck(root);
   choose(root, 'truckAccess', 'yes');
   choose(root, 'existingBase', 'slab');
   choose(root, 'panelDistance', 'lt25');
   choose(root, 'panelRoute', 'soft');
+}
+
+/** Skips every question still open (the Next event moves on without an answer) until the verdict shows. */
+function skipToPlan(root: HTMLElement): void {
+  for (let i = 0; i < 40 && root.querySelector('.mo-verdict') === null; i++) {
+    root.dispatchEvent(new CustomEvent('minio:next', { bubbles: true }));
+  }
+  if (root.querySelector('.mo-verdict') === null) throw new Error('test setup: the verdict never showed');
 }
 
 const qTitle = (root: HTMLElement) => text(root.querySelector('.mo-q__title')!);
@@ -89,12 +126,92 @@ const body = (fetchFn: ReturnType<typeof vi.fn>, call = 0) =>
 beforeEach(() => { document.body.replaceChildren(); });
 
 describe('createApp', () => {
-  it('start shows the starting card and the ZIP question', () => {
+  it('start shows the starting card and the budget question', () => {
     const { root, app } = setup();
     app.start(snapshot);
     expect(text(root.querySelector('.mo-card')!)).toContain(headline(recommend(snapshot, {})));
-    expect(text(root.querySelector('.mo-q')!)).toContain("What's the ZIP code where the pod is going?");
-    expect(text(root)).toContain('Question 1 of');
+    expect(text(root.querySelector('.mo-q')!)).toContain('Still interested?');
+    expect(text(root.querySelector('.mo-q')!)).toContain(startsAtLine('sixteen', 1));
+    expect(text(root)).not.toMatch(/Question \d/);
+  });
+
+  it('"more than I planned" on a Sixteen stays to show the Twelve, and Switch moves on to a Twelve card', () => {
+    const { root, app, storage } = setup();
+    app.start(snapshot);
+    choose(root, 'budget', 'over');
+    expect(qTitle(root)).toBe(questionCopy('budget', 'sixteen').title);
+    expect(text(root)).toContain(startsAtLine('twelve', 1));
+    expect(text(root)).toContain(averageLine('twelve', 1));
+    button(root.querySelector<HTMLElement>('.mo-q')!, 'Switch to the Twelve').click();
+    expect(text(root.querySelector('.mo-card')!)).toContain('The Twelve');
+    expect(text(root.querySelector('.mo-q')!)).toContain(startsAtLine('twelve', 1));
+    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers.budget).toBe('over');
+    button(root, 'Continue').click();
+    expect(qTitle(root)).toBe(questionCopy('zip', 'twelve').title);
+  });
+
+  it('the Switch to the Twelve offer uses the Twelve figures times the pod count', () => {
+    const { root, app } = setup();
+    app.start({ ...snapshot, qty: 2 });
+    expect(text(root.querySelector('.mo-q')!)).toContain('2 Sixteens start at $67,800.');
+    choose(root, 'budget', 'over');
+    const offer = text(root.querySelector('.mo-q__range--offer')!);
+    expect(offer).toContain('2 Twelves start at $56,900.');
+    expect(offer).toContain('For 2 pods, that is around $72,000, delivered and set up.');
+  });
+
+  it('answering budget, when or other quotes stays on the price screen; Continue goes to the ZIP', () => {
+    for (const [value, listed] of [['yes', false], ['stretch', true], ['over', true], ['unsure', false]] as const) {
+      const { root, app } = setup();
+      app.start({ ...snapshot, model: 'twelve' });
+      choose(root, 'budget', value, 'twelve');
+      expect(qTitle(root), value).toBe(questionCopy('budget', 'twelve').title);
+      expect(text(root.querySelector('.mo-card')!).includes(toCheckText('budget')), value).toBe(listed);
+    }
+    const { root, app, storage } = setup();
+    app.start(snapshot);
+    choose(root, 'when', 'asap');
+    expect(qTitle(root)).toBe(questionCopy('budget', 'sixteen').title);
+    choose(root, 'otherQuote', 'yes');
+    expect(qTitle(root)).toBe(questionCopy('budget', 'sixteen').title);
+    choose(root, 'budget', 'yes');
+    expect(qTitle(root)).toBe(questionCopy('budget', 'sixteen').title);
+    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers).toEqual({ when: 'asap', otherQuote: 'yes', budget: 'yes' });
+    root.dispatchEvent(new CustomEvent('minio:next', { bubbles: true }));
+    expect(qTitle(root)).toBe(questionCopy('zip', 'sixteen').title);
+  });
+
+  it('Continue on the price screen with nothing picked goes to the ZIP and leaves the budget unanswered', () => {
+    const { root, app, storage } = setup();
+    app.start(snapshot);
+    button(root, 'Continue').click();
+    expect(qTitle(root)).toBe(questionCopy('zip', 'sixteen').title);
+    const answers = JSON.parse(storage.getItem(STORAGE_KEY)!).answers;
+    expect(answers).toEqual({});
+    expect('budget' in answers).toBe(false);
+    // An unanswered budget is skipped like any other question: no budget check for the rep.
+    expect(text(root.querySelector('.mo-card')!).includes(toCheckText('budget'))).toBe(false);
+  });
+
+  it('a pick on the price screen keeps focus on the button pressed, not the title', () => {
+    const { root, app } = setup();
+    app.start(snapshot);
+    choose(root, 'otherQuote', 'no');
+    expect(document.activeElement).toBe(root.querySelector('[data-question="otherQuote"] [aria-pressed="true"]'));
+    choose(root, 'budget', 'stretch');
+    expect(document.activeElement).toBe(root.querySelector('[data-question="budget"] [aria-pressed="true"]'));
+  });
+
+  it('the when and quote picks survive a switch to the Twelve', () => {
+    const { root, app, storage } = setup();
+    app.start(snapshot);
+    choose(root, 'when', '1to3');
+    choose(root, 'otherQuote', 'no');
+    choose(root, 'budget', 'over');
+    button(root.querySelector<HTMLElement>('.mo-q')!, 'Switch to the Twelve').click();
+    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers).toEqual({ when: '1to3', otherQuote: 'no', budget: 'over' });
+    expect(root.querySelector('[data-question="when"] [aria-pressed="true"]')!.textContent).toBe('In 1 to 3 months');
+    expect(root.querySelector('[data-question="otherQuote"] [aria-pressed="true"]')!.textContent).toBe('Not yet');
   });
 
   it('moves focus to the new question title', () => {
@@ -106,10 +223,14 @@ describe('createApp', () => {
   it('answering advances to the next visible question and updates the card', () => {
     const { root, app } = setup();
     app.start(snapshot);
+    choose(root, 'budget', 'yes');
+    expect(text(root.querySelector('.mo-q__progress')!)).toBe('Your price range');
+    aboutYou(root);
+    expect(text(root.querySelector('.mo-q')!)).toContain("What's the ZIP code where the pod is going?");
     button(root, 'Skip for now').click();
-    expect(text(root.querySelector('.mo-q')!)).toContain('Will the pod have a bathroom?');
-    expect(text(root.querySelector('.mo-q__progress')!)).toBe('Your pod · Question 2 of 10');
-    choose(root, 'bathroom', 'none');
+    expect(text(root.querySelector('.mo-q')!)).toContain('What will the pod have inside?');
+    expect(text(root.querySelector('.mo-q__progress')!)).toBe('Your pod');
+    chooseInside(root, ['none']);
     expect(text(root.querySelector('.mo-q')!)).toContain('Can a truck drive right up to the spot?');
     choose(root, 'truckAccess', 'no');
     const card = text(root.querySelector('.mo-card')!);
@@ -132,6 +253,8 @@ describe('createApp', () => {
   it('Back on a later question returns to the previous one', () => {
     const { root, app } = setup();
     app.start(snapshot);
+    choose(root, 'budget', 'yes');
+    aboutYou(root);
     button(root, 'Skip for now').click();
     button(root, 'Back').click();
     expect(text(root.querySelector('.mo-q')!)).toContain("What's the ZIP code");
@@ -140,19 +263,60 @@ describe('createApp', () => {
   it('first CTA opens the lead form, then submits and navigates', async () => {
     const { root, app, fetchFn, navigate, storage } = setup();
     app.start(snapshot);
-    cardButton(root, 'Design my pod').click();
-    expect(text(root)).toContain("We'll save your plan so a Mini·O advisor can pick up where you left off.");
+    skipToPlan(root);
+    planButton(root, 'Get my full quote').click();
+    expect(text(root)).not.toContain('pick up where you left off');
     expect(root.querySelector('input[type="email"]')).not.toBeNull();
     fillLeadForm(root, 'sam@example.com');
     await flush();
     expect(fetchFn).toHaveBeenCalledTimes(1);
-    expect(fetchFn.mock.calls[0]![0]).toBe('/.netlify/functions/submit');
+    expect(fetchFn.mock.calls[0]![0]).toBe('/api/submit');
     const sent = body(fetchFn);
     expect(sent.recordId).toBeUndefined();
     expect(sent.contact.email).toBe('sam@example.com');
     expect(sent.ctaHistory).toEqual(['design']);
-    expect(navigate).toHaveBeenCalledWith('https://minioffice.co/quote');
+    expect(navigate).toHaveBeenCalledTimes(1);
+    const url = new URL(navigate.mock.calls[0]![0] as string);
+    expect(url.origin + url.pathname).toBe('https://minio-permit-guide.vercel.app/');
+    expect(url.searchParams.get('from')).toBe('readiness');
+    expect(url.searchParams.get('rid')).toBe(REC_ID);
+    expect(url.searchParams.get('model')).toBe('Sixteen');
+    expect(url.href).not.toContain('sam');
+    expect(url.href).not.toContain('example.com');
     expect(JSON.parse(storage.getItem(STORAGE_KEY)!).recordId).toBe(REC_ID);
+  });
+
+  it('the handoff link follows a model switch and carries the answers', async () => {
+    const { root, app, navigate } = setup();
+    app.start(snapshot);
+    choose(root, 'budget', 'over');
+    button(root.querySelector<HTMLElement>('.mo-q')!, 'Switch to the Twelve').click();
+    root.dispatchEvent(new CustomEvent('minio:answer', { detail: { id: 'zip', value: '98101' }, bubbles: true }));
+    skipToPlan(root);
+    planButton(root, 'Get my full quote').click();
+    fillLeadForm(root, 'sam@example.com');
+    await flush();
+    const url = new URL(navigate.mock.calls[0]![0] as string);
+    expect(url.searchParams.get('model')).toBe('Twelve');
+    expect(url.searchParams.get('zip')).toBe('98101');
+  });
+
+  it('a later Get my full quote after restore() updates the record and hands off with the stored id', async () => {
+    const first = setup();
+    first.app.start(snapshot);
+    skipToPlan(first.root);
+    planButton(first.root, "Let's talk").click();
+    fillLeadForm(first.root, 'sam@example.com');
+    await flush();
+
+    const second = setup({ storage: first.storage });
+    second.app.restore();
+    planButton(second.root, 'Get my full quote').click();
+    await flush();
+    expect(second.fetchFn).toHaveBeenCalledTimes(1);
+    expect(body(second.fetchFn).recordId).toBe(REC_ID);
+    expect(body(second.fetchFn).ctaHistory).toEqual(['talk', 'design']);
+    expect(new URL(second.navigate.mock.calls[0]![0] as string).searchParams.get('rid')).toBe(REC_ID);
   });
 
   it('keeps the record id when start() runs while a submit is in flight', async () => {
@@ -163,30 +327,41 @@ describe('createApp', () => {
       .mockImplementationOnce(async () => reply(200, { id: REC_ID })) as unknown as typeof fetch;
     const { root, app, fetchFn: spy } = setup({ fetchFn });
     app.start(snapshot);
-    cardButton(root, 'Design my pod').click();
+    skipToPlan(root);
+    planButton(root, 'Get my full quote').click();
     fillLeadForm(root, 'sam@example.com');
     app.start({ ...snapshot, model: 'twelve' }); // client went to the planner and back
     resolve(reply(200, { id: REC_ID }));
     await flush();
-    cardButton(root, "Let's talk").click();
+    skipToPlan(root);
+    planButton(root, "Let's talk").click();
     await flush();
     expect(spy).toHaveBeenCalledTimes(2);
     expect(body(spy, 1).recordId).toBe(REC_ID);
     expect(body(spy, 1).ctaHistory).toEqual(['design', 'talk']);
   });
 
-  it('lead form title does not promise an email', () => {
+  it('lead form asks where to send the quote and says there is no newsletter', () => {
     const { root, app } = setup();
     app.start(snapshot);
-    cardButton(root, 'Design my pod').click();
-    expect(text(root)).not.toContain('send your plan');
-    expect(text(root.querySelector('.mo-lead__title')!)).toBe('Save your plan');
+    skipToPlan(root);
+    planButton(root, 'Get my full quote').click();
+    expect(text(root.querySelector('.mo-lead__title')!)).toBe('Where should we send your quote?');
+    expect(text(root)).not.toContain('Save your plan');
+    const privacy = root.querySelector<HTMLElement>('#mo-lead-email-privacy')!;
+    expect(text(privacy)).toBe(
+      'We only use this to send your plan and quote and follow up on your project. No newsletter, no spam.',
+    );
+    const email = root.querySelector<HTMLInputElement>('input[type="email"]')!;
+    expect(email.getAttribute('aria-describedby')).toContain('mo-lead-email-privacy');
+    expect(email.parentElement!.nextElementSibling).toBe(privacy);
   });
 
   it('rejects an invalid email without sending anything', async () => {
     const { root, app, fetchFn } = setup();
     app.start(snapshot);
-    cardButton(root, 'Design my pod').click();
+    skipToPlan(root);
+    planButton(root, 'Get my full quote').click();
     fillLeadForm(root, 'not-an-email');
     await flush();
     expect(fetchFn).not.toHaveBeenCalled();
@@ -196,10 +371,11 @@ describe('createApp', () => {
   it('later CTA updates the same record without the form', async () => {
     const { root, app, fetchFn, navigate } = setup();
     app.start(snapshot);
-    cardButton(root, 'Design my pod').click();
+    skipToPlan(root);
+    planButton(root, 'Get my full quote').click();
     fillLeadForm(root, 'sam@example.com');
     await flush();
-    cardButton(root, "Let's talk").click();
+    planButton(root, "Let's talk").click();
     expect(root.querySelector('input[type="email"]')).toBeNull();
     await flush();
     expect(fetchFn).toHaveBeenCalledTimes(2);
@@ -214,16 +390,19 @@ describe('createApp', () => {
     const pending = new Promise<Response>((r) => { resolve = r; });
     const { root, app, fetchFn, navigate } = setup({ fetchFn: vi.fn(() => pending) as unknown as typeof fetch });
     app.start(snapshot);
-    cardButton(root, 'Design my pod').click();
+    skipToPlan(root);
+    planButton(root, 'Get my full quote').click();
     fillLeadForm(root, 'sam@example.com');
-    cardButton(root, "Let's talk").click();
-    cardButton(root, 'Design my pod').click();
+    // The form and the saving screen replace Your plan, so the second and third clicks arrive as events.
+    const click = (cta: string) => root.dispatchEvent(new CustomEvent('minio:cta', { detail: cta, bubbles: true }));
+    click('talk');
+    click('design');
     expect(fetchFn).toHaveBeenCalledTimes(1);
     resolve(reply(200, { id: REC_ID }));
     await flush();
     expect(fetchFn).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate).toHaveBeenCalledWith('https://minioffice.co/quote');
+    expect(new URL(navigate.mock.calls[0]![0] as string).searchParams.get('rid')).toBe(REC_ID);
   });
 
   it('failure shows the server message, Try again and Continue without saving', async () => {
@@ -232,7 +411,8 @@ describe('createApp', () => {
       .mockResolvedValueOnce(reply(200, { id: REC_ID })) as unknown as typeof fetch;
     const { root, app, navigate } = setup({ fetchFn });
     app.start(snapshot);
-    cardButton(root, 'Design my pod').click();
+    skipToPlan(root);
+    planButton(root, 'Get my full quote').click();
     fillLeadForm(root, 'sam@example.com');
     await flush();
     expect(text(root)).toContain('Field "Cost Low" cannot accept that value');
@@ -240,14 +420,27 @@ describe('createApp', () => {
     button(root, 'Try again').click();
     await flush();
     expect(fetchFn).toHaveBeenCalledTimes(2);
-    expect(navigate).toHaveBeenCalledWith('https://minioffice.co/quote');
+    expect(new URL(navigate.mock.calls[0]![0] as string).searchParams.get('rid')).toBe(REC_ID);
+  });
+
+  it('Continue without saving a quote request opens the Permit Guide with no record id', async () => {
+    const fetchFn = vi.fn(async () => reply(422, { error: 'Nope' })) as unknown as typeof fetch;
+    const { root, app, navigate } = setup({ fetchFn });
+    app.start(snapshot);
+    skipToPlan(root);
+    planButton(root, 'Get my full quote').click();
+    fillLeadForm(root, 'sam@example.com');
+    await flush();
+    button(root, 'Continue without saving').click();
+    expect(navigate).toHaveBeenCalledWith('https://minio-permit-guide.vercel.app/');
   });
 
   it('Continue without saving navigates', async () => {
     const fetchFn = vi.fn(async () => reply(422, { error: 'Nope' })) as unknown as typeof fetch;
     const { root, app, navigate } = setup({ fetchFn });
     app.start(snapshot);
-    cardButton(root, "Let's talk").click();
+    skipToPlan(root);
+    planButton(root, "Let's talk").click();
     fillLeadForm(root, 'sam@example.com');
     await flush();
     expect(text(root)).toContain('Nope');
@@ -259,7 +452,8 @@ describe('createApp', () => {
     const fetchFn = vi.fn(async () => reply(500, null)) as unknown as typeof fetch;
     const { root, app } = setup({ fetchFn });
     app.start(snapshot);
-    cardButton(root, 'Design my pod').click();
+    skipToPlan(root);
+    planButton(root, 'Get my full quote').click();
     fillLeadForm(root, 'sam@example.com');
     await flush();
     expect(text(root)).toContain('Server error 500');
@@ -269,7 +463,8 @@ describe('createApp', () => {
     const fetchFn = vi.fn(async () => { throw new Error('Failed to fetch'); }) as unknown as typeof fetch;
     const { root, app } = setup({ fetchFn });
     app.start(snapshot);
-    cardButton(root, 'Design my pod').click();
+    skipToPlan(root);
+    planButton(root, 'Get my full quote').click();
     fillLeadForm(root, 'sam@example.com');
     await flush();
     expect(text(root)).toContain('Failed to fetch');
@@ -281,15 +476,16 @@ describe('createApp', () => {
     first.app.start(snapshot);
     toTruck(first.root);
     choose(first.root, 'truckAccess', 'no');
-    cardButton(first.root, 'Design my pod').click();
+    skipToPlan(first.root);
+    planButton(first.root, 'Get my full quote').click();
     fillLeadForm(first.root, 'sam@example.com');
     await flush();
 
     const second = setup({ storage: first.storage });
     expect(second.app.restore()).toEqual(snapshot);
-    expect(text(second.root.querySelector('.mo-q')!)).toContain('How wide is the narrowest point');
+    expect(second.root.querySelector('.mo-verdict')).not.toBeNull();
     expect(text(second.root.querySelector('.mo-card')!)).toContain('truck + shed mule');
-    cardButton(second.root, "Let's talk").click();
+    planButton(second.root, "Let's talk").click();
     await flush();
     expect(second.fetchFn).toHaveBeenCalledTimes(1);
     expect(body(second.fetchFn).recordId).toBe(REC_ID);
@@ -314,7 +510,7 @@ describe('createApp', () => {
     const card = text(second.root.querySelector('.mo-card')!);
     expect(card).toContain('The Twelve');
     expect(card).toContain('truck + shed mule');
-    expect(text(second.root.querySelector('.mo-q')!)).toContain("What's the ZIP code");
+    expect(text(second.root.querySelector('.mo-q')!)).toContain('Still interested?');
     const stored = JSON.parse(second.storage.getItem(STORAGE_KEY)!);
     expect(stored.answers.truckAccess).toBe('no');
     expect(stored.modelOverride).toBeUndefined();
@@ -328,46 +524,89 @@ describe('createApp', () => {
     const errors: string[] = [];
     const onError = (e: ErrorEvent) => { e.preventDefault(); errors.push(e.message); };
     window.addEventListener('error', onError);
-    button(root, 'Skip for now').click();
+    choose(root, 'budget', 'yes');
     window.removeEventListener('error', onError);
     expect(errors.some((m) => m.includes('quota exceeded'))).toBe(true);
   });
 
-  it('the end shows the Your plan panel', () => {
+  it('the end shows the verdict, with the range for these answers', () => {
     const { root, app } = setup();
     app.start(snapshot);
     answerAll(root);
     expect(root.querySelector('.mo-q')).toBeNull();
-    const plan = root.querySelector<HTMLElement>('.mo-app__panel .mo-plan')!;
-    expect(plan.querySelector('h2')!.textContent).toBe(headline(recommend(snapshot, SHORT_ANSWERS)));
-    expect(document.activeElement).toBe(plan.querySelector('h2'));
-    expect(text(plan)).toContain(toCheckText('baseSlab'));
-    expect(Array.from(plan.querySelectorAll('button')).map((b) => b.textContent))
-      .toEqual(["Let's talk", 'Design my pod', 'Save my plan', 'Back']);
+    const verdict = root.querySelector<HTMLElement>('.mo-app__panel .mo-verdict')!;
+    const rec = recommend(snapshot, SHORT_ANSWERS);
+    expect(verdict.querySelector('h2')!.textContent).toBe(verdictHeadline(rec));
+    expect(document.activeElement).toBe(verdict.querySelector('h2'));
+    expect(text(verdict)).toContain(toCheckText('baseSlab'));
+    const range = verdictRange(handoffAnswers(rec.model, 1, SHORT_ANSWERS, rec.base));
+    expect(range.kind).toBe('range');
+    expect(verdict.querySelector('.mo-verdict__range')!.textContent).toBe(rangeSentence(range));
+    expect(verdict.querySelector('.mo-verdict__yard svg [data-pod]')).not.toBeNull();
+    expect(Array.from(verdict.querySelectorAll('button')).map((b) => b.textContent))
+      .toEqual(["Let's talk", 'Get my full quote', 'Back']);
+    expect(verdict.querySelector('.mo-verdict__saved')).toBeNull();
   });
 
-  it('Back from Your plan returns to the last question', () => {
+  it('the verdict shows no range for a talk recommendation', () => {
+    const { root, app } = setup();
+    app.start(snapshot);
+    for (const [id, value] of Object.entries({ truckAccess: 'no', overhead: 'other', powerLines: 'yes', kitAccess: 'no' })) {
+      root.dispatchEvent(new CustomEvent('minio:answer', { detail: { id, value }, bubbles: true }));
+    }
+    skipToPlan(root);
+    expect(root.querySelector('.mo-verdict h2')!.textContent).toBe("Your yard needs a closer look. Let's talk it through.");
+    expect(root.querySelector('.mo-verdict__range')).toBeNull();
+  });
+
+  it('Back from the verdict returns to the last question', () => {
     const { root, app } = setup();
     app.start(snapshot);
     answerAll(root);
-    button(root.querySelector<HTMLElement>('.mo-plan')!, 'Back').click();
+    button(root.querySelector<HTMLElement>('.mo-verdict')!, 'Back').click();
     expect(qTitle(root)).toBe(questionCopy('panelRoute', 'sixteen').title);
   });
 
-  it('shows the end panel after the last question and Save my plan saves', async () => {
-    const { root, app, fetchFn, print, navigate } = setup();
+  it('there is no save cta and no photo event any more', async () => {
+    const { root, app, fetchFn } = setup();
     app.start(snapshot);
     answerAll(root);
-    expect(root.querySelector('.mo-plan')).not.toBeNull();
-
-    button(root, 'Save my plan').click();
-    fillLeadForm(root, 'sam@example.com');
+    expect(text(root)).not.toMatch(/Save my plan|Print/);
+    expect(() => root.dispatchEvent(new CustomEvent('minio:photos', { detail: 'willSend', bubbles: true }))).not.toThrow();
+    expect(root.querySelector('.mo-verdict')).not.toBeNull();
+    // A stray 'save' cta is refused before anything is sent.
+    const errors: string[] = [];
+    const onError = (e: ErrorEvent) => { e.preventDefault(); errors.push(e.message); };
+    window.addEventListener('error', onError);
+    root.dispatchEvent(new CustomEvent('minio:cta', { detail: 'save', bubbles: true }));
+    window.removeEventListener('error', onError);
+    expect(errors.some((m) => m.includes('Unknown cta: save'))).toBe(true);
     await flush();
-    expect(body(fetchFn).ctaHistory).toEqual(['save']);
-    expect(navigate).not.toHaveBeenCalled();
-    expect(text(root)).toContain('Saved. A Mini·O advisor will reach out.');
-    button(root, 'Print / save as PDF').click();
-    expect(print).toHaveBeenCalledTimes(1);
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it('says the plan is in the inbox once the record is saved', async () => {
+    const first = setup();
+    first.app.start(snapshot);
+    skipToPlan(first.root);
+    planButton(first.root, "Let's talk").click();
+    fillLeadForm(first.root, 'sam@example.com');
+    await flush();
+    const second = setup({ storage: first.storage });
+    second.app.restore();
+    expect(second.root.querySelector('.mo-verdict__saved')!.textContent).toBe('Your plan is in your inbox.');
+  });
+
+  it('the handoff URL always carries qty: 1 for one pod, 3 after setting 3', async () => {
+    for (const qty of [1, 3]) {
+      const { root, app, navigate } = setup();
+      app.start({ ...snapshot, qty });
+      skipToPlan(root);
+      planButton(root, 'Get my full quote').click();
+      fillLeadForm(root, 'sam@example.com');
+      await flush();
+      expect(new URL(navigate.mock.calls[0]![0] as string).searchParams.get('qty')).toBe(String(qty));
+    }
   });
 
   it('changing an earlier answer after the end panel recomputes and stays consistent', () => {
@@ -379,7 +618,7 @@ describe('createApp', () => {
     choose(root, 'truckAccess', 'no');
     expect(text(root.querySelector('.mo-q')!)).toContain('How wide is the narrowest point');
     expect(text(root.querySelector('.mo-card')!)).toContain('truck + shed mule');
-    expect(root.querySelector('.mo-plan')).toBeNull();
+    expect(root.querySelector('.mo-verdict')).toBeNull();
   });
 
   it('sends readable text for the answers, to-check list and lead time', async () => {
@@ -387,12 +626,16 @@ describe('createApp', () => {
     app.start(snapshot);
     toTruck(root);
     choose(root, 'truckAccess', 'unsure');
-    cardButton(root, "Let's talk").click();
+    skipToPlan(root);
+    planButton(root, "Let's talk").click();
     fillLeadForm(root, 'sam@example.com');
     await flush();
     const sent = body(fetchFn);
     expect(sent.readable.answers).toBe([
-      `${questionCopy('bathroom', 'sixteen').title}: No bathroom`,
+      `${questionCopy('budget', 'sixteen').title}: Yes`,
+      `${questionCopy('when', 'sixteen').title}: Just exploring`,
+      `${questionCopy('otherQuote', 'sixteen').title}: Not yet`,
+      `${questionCopy('inside', 'sixteen').title}: None of these`,
       `${questionCopy('truckAccess', 'sixteen').title}: I'm not sure`,
     ].join('\n'));
     expect(sent.readable.toCheck).toContain(toCheckText('truckAccess'));
@@ -407,7 +650,8 @@ describe('createApp', () => {
     app.start({ ...snapshot, model: 'twelve' });
     root.dispatchEvent(new CustomEvent('minio:switch-model', { detail: 'sixteen', bubbles: true }));
     expect(text(root.querySelector('.mo-card')!)).toContain('The Sixteen');
-    cardButton(root, 'Design my pod').click();
+    skipToPlan(root);
+    planButton(root, 'Get my full quote').click();
     fillLeadForm(root, 'sam@example.com');
     await flush();
     expect(body(fetchFn).snapshot.model).toBe('sixteen');
@@ -417,10 +661,11 @@ describe('createApp', () => {
   it('a CTA from the phone bar closes the open details sheet so the form is not hidden behind it', () => {
     const { root, app } = setup();
     app.start(snapshot);
+    answerAll(root);
     const card = root.querySelector<HTMLElement>('.mo-card')!;
     root.querySelector<HTMLButtonElement>('.mo-card__toggle')!.click();
     expect(card.dataset.open).toBe('true');
-    button(root.querySelector<HTMLElement>('.mo-card__bar-actions')!, 'Design my pod').click();
+    planButton(root, 'Get my full quote').click();
     expect(card.dataset.open).toBe('false');
     expect(root.querySelector('.mo-card__toggle')!.getAttribute('aria-expanded')).toBe('false');
     expect(root.querySelector('input[type="email"]')).not.toBeNull();
@@ -472,13 +717,13 @@ describe('createApp', () => {
     const storage = fakeStorage();
     storage.setItem(STORAGE_KEY, JSON.stringify({
       snapshot: { ...snapshot, model: 'station' },
-      answers: { bathroom: 'none', truckAccess: 'yes', existingBase: 'slab' },
+      answers: { inside: ['none'], truckAccess: 'yes', existingBase: 'slab' },
       currentId: 'panelDistance', contact: { email: '', firstName: '', phone: '' }, recordId: null, ctaHistory: [],
     }));
     const { root, app } = setup({ storage });
     app.restore();
     expect(root.querySelector('.mo-q details a')!.getAttribute('href'))
-      .toBe('contractor/power.html?model=station&door=standard');
+      .toBe('contractor/power.html?model=station&door=standard&amps=30');
   });
 
   it('Review Focus 2: a v2 session is ignored', () => {
@@ -486,6 +731,48 @@ describe('createApp', () => {
     storage.setItem('minio-assessment-v2', JSON.stringify({ snapshot, answers: { door: 'flipped' }, currentId: 'door' }));
     const { app } = setup({ storage });
     expect(app.restore()).toBeNull();
+  });
+
+  it('a minio-assessment-v3 session is ignored', () => {
+    const storage = fakeStorage();
+    storage.setItem('minio-assessment-v3', JSON.stringify({ snapshot, answers: { truckAccess: 'yes' }, currentId: 'truckAccess' }));
+    const { app } = setup({ storage });
+    expect(app.restore()).toBeNull();
+  });
+
+  it('a minio-assessment-v4 session is ignored', () => {
+    const storage = fakeStorage();
+    storage.setItem('minio-assessment-v4', JSON.stringify({
+      snapshot, answers: { truckAccess: 'yes' }, currentId: 'truckAccess',
+      contact: { email: '', firstName: '', phone: '' }, recordId: null, ctaHistory: [],
+    }));
+    const { app } = setup({ storage });
+    expect(app.restore()).toBeNull();
+  });
+
+  it('a minio-assessment-v5 session is ignored', () => {
+    const storage = fakeStorage();
+    storage.setItem('minio-assessment-v5', JSON.stringify({
+      snapshot, answers: { truckAccess: 'yes', photos: 'skip' }, currentId: 'end',
+      contact: { email: 'a@b.co', firstName: '', phone: '' }, recordId: null, ctaHistory: ['save'],
+    }));
+    const { app } = setup({ storage });
+    expect(app.restore()).toBeNull();
+  });
+
+  it('exposes the same minClearance function the plan card uses, for the planner toast', () => {
+    const { app } = setup();
+    expect(app.minClearance).toBe(minClearance);
+    const l: PlannerSnapshot = { ...snapshot, lot: { shape: 'L', notchCorner: 'tr', notchW: 20, notchD: 15 }, podX: 30, podY: 21 };
+    expect(app.minClearance(l)).toBe(1);
+  });
+
+  it('the stored snapshot carries the lot and restore() returns it', () => {
+    const { app, storage } = setup();
+    const l: PlannerSnapshot = { ...snapshot, lot: { shape: 'L', notchCorner: 'bl', notchW: 10, notchD: 8 } };
+    app.start(l);
+    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).snapshot.lot).toEqual(l.lot);
+    expect(app.restore()!.lot).toEqual(l.lot);
   });
 
   it('switching to a model with different clearances clears the path width and overhead answers', () => {
@@ -520,11 +807,51 @@ describe('createApp', () => {
     expect(text(root.querySelector('.mo-q')!)).toContain('How wide is the narrowest point');
   });
 
+  it('what is inside: Next stores the selection as an array and "not sure" goes on the rep list', async () => {
+    const { root, app, storage, fetchFn } = setup();
+    app.start(snapshot);
+    choose(root, 'budget', 'yes');
+    aboutYou(root);
+    button(root, 'Skip for now').click();
+    chooseInside(root, ['half', 'kitchenette']);
+    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers.inside).toEqual(['half', 'kitchenette']);
+    expect(qTitle(root)).toBe(questionCopy('truckAccess', 'sixteen').title);
+    button(root, 'Back').click();
+    expect(qTitle(root)).toBe(questionCopy('inside', 'sixteen').title);
+    button(root, 'Next').click(); // the stored selection is still ticked
+    choose(root, 'truckAccess', 'yes');
+    choose(root, 'existingBase', 'slab');
+    expect(root.querySelector<HTMLAnchorElement>('.mo-q details a')!.getAttribute('href'))
+      .toBe('contractor/power.html?model=sixteen&door=standard&amps=50');
+    choose(root, 'panelDistance', 'lt25');
+    choose(root, 'panelRoute', 'soft');
+    skipToPlan(root);
+    planButton(root, "Let's talk").click();
+    fillLeadForm(root, 'sam@example.com');
+    await flush();
+    const sent = body(fetchFn);
+    expect(sent.answers.inside).toEqual(['half', 'kitchenette']);
+    expect(sent.readable.answers).toContain(`${questionCopy('inside', 'sixteen').title}: ${questionCopy('inside', 'sixteen').options[0]!.label}, A kitchenette`);
+    expect(sent.recommendation.amps).toBe(50);
+  });
+
+  it('what is inside: "not sure" shows the check text and 50A', () => {
+    const { root, app } = setup();
+    app.start(snapshot);
+    choose(root, 'budget', 'yes');
+    aboutYou(root);
+    button(root, 'Skip for now').click();
+    chooseInside(root, ['unsure']);
+    expect(text(root.querySelector('.mo-card')!)).toContain(toCheckText('inside'));
+  });
+
   it('Review Focus 3: switching model while on removable lands on a visible question', () => {
     const { root, app } = setup();
     app.start({ ...snapshot, model: 'twelve' });
+    choose(root, 'budget', 'yes', 'twelve');
+    aboutYou(root);
     button(root, 'Skip for now').click();
-    choose(root, 'bathroom', 'none', 'twelve');
+    chooseInside(root, ['none'], 'twelve');
     choose(root, 'truckAccess', 'no', 'twelve');
     choose(root, 'pathWidth', 'narrow', 'twelve');
     expect(qTitle(root)).toBe(questionCopy('turn', 'twelve').title);
@@ -540,7 +867,7 @@ describe('createApp', () => {
     const storage = fakeStorage();
     storage.setItem(STORAGE_KEY, JSON.stringify({
       snapshot: { ...snapshot, model: 'twelve' },
-      answers: { bathroom: 'none', truckAccess: 'yes', pathWidth: 'narrow' },
+      answers: { inside: ['none'], truckAccess: 'yes', pathWidth: 'narrow' },
       currentId: 'existingBase', contact: { email: '', firstName: '', phone: '' }, recordId: null, ctaHistory: [],
     }));
     const { root, app } = setup({ storage });
@@ -553,17 +880,20 @@ describe('createApp', () => {
   it('switching model from the end panel clears the turn answer and asks the earliest cleared question', () => {
     const { root, app, storage } = setup();
     app.start({ ...snapshot, model: 'twelve' });
+    choose(root, 'budget', 'yes', 'twelve');
+    aboutYou(root);
     button(root, 'Skip for now').click();
-    choose(root, 'bathroom', 'shower', 'twelve');
+    chooseInside(root, ['shower'], 'twelve');
     choose(root, 'truckAccess', 'no', 'twelve');
     choose(root, 'pathWidth', 'wide', 'twelve');
     choose(root, 'turn', 'roomy', 'twelve');
     choose(root, 'overhead', 'clear', 'twelve');
     choose(root, 'pathGround', 'solid', 'twelve');
+    button(root, 'Skip').click(); // the optional access notes
     choose(root, 'existingBase', 'slab', 'twelve');
     choose(root, 'panelDistance', 'lt25', 'twelve');
     choose(root, 'panelRoute', 'soft', 'twelve');
-    expect(root.querySelector('.mo-plan')).not.toBeNull();
+    expect(root.querySelector('.mo-verdict')).not.toBeNull();
     expect(text(root)).toContain('A turn with plenty of room');
 
     cardButton(root, 'Switch to the Sixteen').click();
@@ -572,7 +902,7 @@ describe('createApp', () => {
     expect(answers.turn).toBeUndefined();
     expect(answers.pathWidth).toBeUndefined();
     expect(answers.truckAccess).toBe('no');
-    expect(root.querySelector('.mo-plan')).toBeNull();
+    expect(root.querySelector('.mo-verdict')).toBeNull();
     expect(qTitle(root)).toBe(questionCopy('pathWidth', 'sixteen').title);
     // The readable answers (what the print summary and the lead record show) carry no turn line.
     expect(text(root.querySelector('.print-summary')!)).not.toContain(questionCopy('turn', 'sixteen').title);
@@ -581,12 +911,14 @@ describe('createApp', () => {
   it('switching model before any model-relative answer exists stays on the current question', () => {
     const { root, app, storage } = setup();
     app.start({ ...snapshot, model: 'twelve' });
+    choose(root, 'budget', 'yes', 'twelve');
+    aboutYou(root);
     button(root, 'Skip for now').click();
-    choose(root, 'bathroom', 'shower', 'twelve');
+    chooseInside(root, ['shower'], 'twelve');
     expect(qTitle(root)).toBe(questionCopy('truckAccess', 'twelve').title);
     cardButton(root, 'Switch to the Sixteen').click();
     expect(qTitle(root)).toBe(questionCopy('truckAccess', 'sixteen').title);
-    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers).toEqual({ bathroom: 'shower' });
+    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers).toEqual({ budget: 'yes', when: 'exploring', otherQuote: 'no', inside: ['shower'] });
   });
 
   it('start() with a model of different clearances clears path width and overhead; the same model keeps them', () => {
@@ -612,29 +944,6 @@ describe('createApp', () => {
     expect(answers.truckAccess).toBe('no');
   });
 
-  it('after a failed save, Continue without saving still offers Print / save as PDF', async () => {
-    const fetchFn = vi.fn(async () => reply(500, { error: 'Nope' })) as unknown as typeof fetch;
-    const { root, app, print, navigate } = setup({ fetchFn });
-    app.start(snapshot);
-    answerAll(root);
-    button(root, 'Save my plan').click();
-    fillLeadForm(root, 'sam@example.com');
-    await flush();
-    button(root, 'Continue without saving').click();
-    expect(root.querySelector('.mo-plan h2')!.textContent).toBe(headline(recommend(snapshot, SHORT_ANSWERS)));
-    button(root, 'Print / save as PDF').click();
-    expect(print).toHaveBeenCalledTimes(1);
-    expect(navigate).not.toHaveBeenCalled();
-  });
-
-  it('the end panel offers no print before any save attempt', () => {
-    const { root, app } = setup();
-    app.start(snapshot);
-    answerAll(root);
-    expect(root.querySelector('.mo-plan')).not.toBeNull();
-    expect(Array.from(root.querySelectorAll('button')).some((b) => b.textContent === 'Print / save as PDF')).toBe(false);
-  });
-
   it('keeps a print summary for the browser to print', () => {
     const { root, app } = setup();
     app.start(snapshot);
@@ -643,14 +952,43 @@ describe('createApp', () => {
     const summary = root.querySelector('.print-summary');
     expect(summary).not.toBeNull();
     const t = text(summary!);
-    expect(t).toContain(headline(recommend(snapshot, { bathroom: 'none', truckAccess: 'unsure' })));
-    expect(t).toContain('Delivery and site prep:');
+    expect(t).toContain(headline(recommend(snapshot, { inside: ['none'], truckAccess: 'unsure' })));
+    expect(t).not.toMatch(/\$\d/);
     expect(t).toContain('Ready to ship about');
     expect(t).toContain("We'll check these with you on the call");
     expect(t).toContain(toCheckText('truckAccess'));
     expect(t).toContain("I'm not sure");
     const steps = Array.from(summary!.querySelectorAll('ol > li')).map((li) => li.firstChild!.textContent);
     expect(steps).toEqual(['Delivery', 'Base', 'Power']);
-    expect(t).toContain('An electrician adds an outdoor outlet near the pod');
+    expect(t).toContain('An electrician adds a 30-amp outdoor outlet near the pod');
   });
+
+describe('when and other quotes in the app', () => {
+  it('"as soon as possible" puts the timing note and the rep line on the card', () => {
+    const { root, app } = setup();
+    app.start(snapshot);
+    choose(root, 'budget', 'yes');
+    choose(root, 'when', 'asap');
+    const card = text(root.querySelector('.mo-card')!);
+    expect(card).toContain('Our build time is about');
+    expect(card).toContain('after we receive payment');
+    expect(card).toContain(toCheckText('timing'));
+  });
+
+  it('puts the quote line in the rep list sent to Airtable', async () => {
+    const { root, app, fetchFn } = setup();
+    app.start(snapshot);
+    choose(root, 'budget', 'yes');
+    choose(root, 'when', 'exploring');
+    choose(root, 'otherQuote', 'yes');
+    button(root, 'Continue').click();
+    skipToPlan(root);
+    planButton(root, 'Get my full quote').click();
+    fillLeadForm(root, 'a@b.co');
+    await flush();
+    const sent = body(fetchFn);
+    expect(sent.readable.toCheck).toContain('Has another quote');
+    expect(sent.readable.toCheck).not.toContain('One thing to get right');
+  });
+});
 });

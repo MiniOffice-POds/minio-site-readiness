@@ -1,6 +1,5 @@
-// The panels behind the CTAs (spec 7): the lead form, the "saving" and failure states, and the
-// saved confirmation. Built with createElement and textContent only. Buttons dispatch bubbling
-// events; the app decides what they do.
+// The panels behind the CTAs (spec 7): the lead form and the "saving" and failure states. Built with
+// createElement and textContent only. Buttons dispatch bubbling events; the app decides what they do.
 import type { SubmissionPayload } from '../../server/airtable-fields';
 
 export type Contact = SubmissionPayload['contact'];
@@ -8,7 +7,10 @@ export type Contact = SubmissionPayload['contact'];
 // The same pattern the old assessment used.
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-const LEAD_LINE = "We'll save your plan so a Mini·O advisor can pick up where you left off.";
+const LEAD_TITLE = 'Where should we send your quote?'; // DRAFT for Fred
+const PRIVACY_LINE = // DRAFT for Fred
+  'We only use this to send your plan and quote and follow up on your project. No newsletter, no spam.';
+const PRIVACY_ID = 'mo-lead-email-privacy';
 const EMAIL_ERROR = 'Please enter a valid email address.';
 const EMAIL_ERROR_ID = 'mo-lead-email-error';
 
@@ -58,9 +60,12 @@ export function renderLeadForm(el: HTMLElement, contact: Contact): void {
 
   const email = input('email', contact.email, 'email');
   email.required = true;
-  email.setAttribute('aria-describedby', EMAIL_ERROR_ID);
+  email.setAttribute('aria-describedby', `${PRIVACY_ID} ${EMAIL_ERROR_ID}`);
   const firstName = input('text', contact.firstName, 'given-name');
   const phone = input('tel', contact.phone, 'tel');
+
+  const privacy = h('p', 'mo-lead__line', PRIVACY_LINE);
+  privacy.id = PRIVACY_ID;
 
   const error = h('p', 'mo-lead__error');
   error.id = EMAIL_ERROR_ID;
@@ -87,9 +92,9 @@ export function renderLeadForm(el: HTMLElement, contact: Contact): void {
   row.append(submit, button('Not now', 'mo-lead__btn', () => emit(el, 'minio:lead-cancel')));
 
   form.append(
-    field('Email', false, email), error, field('First name', true, firstName), field('Phone', true, phone), row,
+    field('Email', false, email), privacy, error, field('First name', true, firstName), field('Phone', true, phone), row,
   );
-  el.replaceChildren(h('h2', 'mo-lead__title', 'Save your plan'), h('p', 'mo-lead__line', LEAD_LINE), form);
+  el.replaceChildren(h('h2', 'mo-lead__title', LEAD_TITLE), form);
 }
 
 export function renderSaving(el: HTMLElement): void {
@@ -112,15 +117,4 @@ export function renderFailure(el: HTMLElement, message: string): void {
     row,
     button('Continue without saving', 'mo-lead__link', () => emit(el, 'minio:continue')),
   );
-}
-
-/** Dispatches `minio:print` or `minio:dismiss`. */
-export function renderSaved(el: HTMLElement): void {
-  el.className = 'mo-lead';
-  const row = h('div', 'mo-lead__row');
-  row.append(
-    button('Print / save as PDF', 'mo-lead__btn mo-lead__btn--primary', () => emit(el, 'minio:print')),
-    button('Back to my questions', 'mo-lead__btn', () => emit(el, 'minio:dismiss')),
-  );
-  el.replaceChildren(h('h2', 'mo-lead__title', 'Saved. A Mini·O advisor will reach out.'), row);
 }

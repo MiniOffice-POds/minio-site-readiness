@@ -138,9 +138,33 @@ function room(x: number, y: number, w: number, h: number, doorX: number): string
     + line(`M${doorX} ${y + h}v-34a34 34 0 0 1 34 34`, INK, 1.5);
 }
 
+/**
+ * Looking up on the way in (spec 7, cleaned up to v3 spec 7's style): the house roof edge on the left,
+ * a branch on the right, and a dashed level line out from the roof edge to the dimension line. The dimension
+ * runs from the ground to the lowest point and is labelled with the model's figure.
+ */
+export function overheadDrawing(model: ModelId): string {
+  return svg('A person on the way in looking up at an overhanging branch, with the height under it marked',
+    ground()
+    + box(0, 66, 70, 94, SAND_LT) + shape('M0 36H64L100 66H0z', SAND)
+    + box(282, 96, 12, 64, SAND) + `<circle cx="288" cy="62" r="40" fill="${SAND_LT}" stroke="${INK}" stroke-width="2"/>`
+    + line('M262 80C240 84 214 86 198 92', INK, 4)
+    + `<circle cx="214" cy="84" r="7" fill="${SAND_LT}" stroke="${INK}" stroke-width="1.5"/><circle cx="236" cy="80" r="7" fill="${SAND_LT}" stroke="${INK}" stroke-width="1.5"/>`
+    + line('M104 96H204', INK, 1.5, ' stroke-dasharray="4 4"')
+    + person(140)
+    + dimV(198, 96, 160) + label(188, 134, `${MODELS[model].minOverhead} ft`, { anchor: 'end', bold: true, size: 14, color: RED })
+    + label(104, 62, 'roof edge', { anchor: 'start', size: 13 }) + label(230, 108, 'branch', { anchor: 'start', size: 13 })
+    + callout(1, 118, 120) + callout(2, 214, 64) + callout(3, 214, 140));
+}
+
 // ---- The drawings ----
 
-const DRAWINGS: Record<QuestionId, (model: ModelId) => string> = {
+// The budget screen shows its price lines, and when and otherQuote on it are about the client,
+// not the spot: none of them has a drawing. accessNotes is free text. The surface question has none either: spec 7 gives it
+// no drawing, and the base options explainer (baseOptionsDrawing) sits on the existing-base question.
+export const NO_DRAWING = ['budget', 'when', 'otherQuote', 'accessNotes', 'surface'] as const;
+type Undrawn = typeof NO_DRAWING[number];
+const DRAWINGS: Record<Exclude<QuestionId, Undrawn>, (model: ModelId) => string> = {
   zip: () => svg('A house and the spot for the pod, with a pin on the spot and the ZIP code on its address marked',
     ground() + house(20, 104, 96, 56) + pod(150, 76, 48)
     + shape('M188 106C188 106 172 88 172 76a16 16 0 0 1 32 0c0 12-16 30-16 30z', RED, RED, 1)
@@ -151,7 +175,7 @@ const DRAWINGS: Record<QuestionId, (model: ModelId) => string> = {
     + box(246, 80, 46, 18, RED_LT, RED, 2, 4) + label(269, 93, 'ZIP', { size: 13, bold: true, color: RED })
     + callout(1, 312, 89)),
 
-  bathroom: () => svg('Two bathroom plans from above: a half bath with a toilet and a sink, and a bath that adds a shower stall',
+  inside: () => svg('Two bathroom plans from above: a half bath with a toilet and a sink, and a bath that adds a shower stall',
     label(87, 17, 'Half bath', { bold: true }) + label(253, 17, 'Bath with shower', { bold: true })
     + room(14, 26, 146, 142, 64) + toilet(28, 32, RED, RED_LT) + sink(100, 32, RED, RED_LT)
     + room(180, 26, 146, 142, 206) + toilet(194, 32, INK, WHITE) + sink(266, 32, INK, WHITE)
@@ -203,16 +227,7 @@ const DRAWINGS: Record<QuestionId, (model: ModelId) => string> = {
     + label(238, 36, 'take down, put back', { size: 13, bold: true, color: RED })
     + callout(1, 134, 66) + callout(2, 99, 128) + callout(3, 318, 50)),
 
-  overhead: (model) => svg('A person on the way in looking up at an overhanging branch, with the height under it marked',
-    ground()
-    + box(0, 66, 70, 94, SAND_LT) + shape('M0 36H64L100 66H0z', SAND)
-    + box(282, 96, 12, 64, SAND) + `<circle cx="288" cy="62" r="40" fill="${SAND_LT}" stroke="${INK}" stroke-width="2"/>`
-    + line('M262 80C240 84 214 86 198 92', INK, 4)
-    + `<circle cx="214" cy="84" r="7" fill="${SAND_LT}" stroke="${INK}" stroke-width="1.5"/><circle cx="236" cy="80" r="7" fill="${SAND_LT}" stroke="${INK}" stroke-width="1.5"/>`
-    + person(140) + line('M145 118L192 96', INK, 1.5, ' stroke-dasharray="4 4"')
-    + dimV(198, 96, 160) + label(188, 134, `${MODELS[model].minOverhead} ft`, { anchor: 'end', bold: true, size: 14, color: RED })
-    + label(104, 62, 'roof edge', { anchor: 'start', size: 13 }) + label(230, 108, 'branch', { anchor: 'start', size: 13 })
-    + callout(1, 118, 110) + callout(2, 214, 64) + callout(3, 214, 140)),
+  overhead: overheadDrawing,
 
   pathGround: () => svg('The way in from the side: paving, lawn, a short step and a slope with a phone on it, with the step height and the slope marked',
     shape('M0 140H150V108H178L292 70H340V200H0z', SAND, 'none', 0) + line('M0 140H150V108H178L292 70H340')
@@ -302,7 +317,8 @@ const DRAWINGS: Record<QuestionId, (model: ModelId) => string> = {
 };
 
 export function drawing(id: QuestionId, model: ModelId): string {
-  const draw = DRAWINGS[id];
+  if ((NO_DRAWING as readonly string[]).includes(id)) throw new Error(`drawing: the "${id}" question has no drawing`);
+  const draw = DRAWINGS[id as Exclude<QuestionId, Undrawn>];
   if (!draw) throw new Error(`drawing: no drawing for question "${id}"`);
   return draw(model);
 }
@@ -321,4 +337,85 @@ export function panelDrawing(): string {
     + line('M206 45H236', INK, 1.5) + label(240, 50, 'Main breaker', { anchor: 'start', size: 13, bold: true })
     + line('M210 112H236', INK, 1.5) + label(240, 117, 'Breakers', { anchor: 'start', size: 13, bold: true })
     + label(62, 104, 'Door', { anchor: 'end', size: 13 }));
+}
+
+// ---- The explainers (spec 7) ----
+
+/**
+ * The two ways power gets from the house to the pod, side by side. Shows no amperage and names no parts.
+ * Callout 1 is the outdoor outlet and cord, callout 2 the buried line.
+ */
+export function powerOptionsDrawing(): string {
+  const gy = 150;
+  const panel = (x: number): string =>
+    box(x, 92, 14, 22, RED, RED, 1.5, 2) + line(`M${x + 3} 99h8M${x + 3} 103h8M${x + 3} 107h8`, WHITE, 1.5);
+  return svg('Two ways power gets to the pod: an outdoor outlet on the house with a cord running to the pod, and a line buried in the ground from the house to the pod',
+    ground(gy)
+    + line('M170 28V150', INK_LT, 1.5, DASH)
+    + label(84, 22, 'Outlet and cord', { bold: true }) + label(254, 22, 'Buried line', { bold: true })
+    // Left: an outdoor outlet on the house wall, and a cord to the pod.
+    + shape('M-8 56L25 36L58 56z', SAND) + box(0, 56, 50, 94, SAND_LT)
+    + box(50, 98, 9, 14, RED, RED, 1.5, 2)
+    + pod(100, 62, 44, gy)
+    + line('M59 105C70 150 84 128 100 138', INK, 3)
+    + callout(1, 84, 92)
+    // Right: a panel on the house wall, and a line underground up into the pod.
+    + shape('M162 56L195 36L228 56z', SAND) + box(170, 56, 50, 94, SAND_LT)
+    + panel(206) + pod(272, 62, 44, gy)
+    + line('M213 114V176H303V150', RED, 3)
+    + callout(2, 254, 176));
+}
+
+/**
+ * Five kinds of base in side view, each with the pod's outline on it: gravel pad, concrete slab, existing
+ * deck, raised base and right on the ground (spec 7). Callout n is the nth kind.
+ */
+export function baseOptionsDrawing(): string {
+  const gy = 120;
+  const tile = (i: number): number => 2 + i * 68;
+  const podOn = (x: number, top: number): string =>
+    `<rect x="${x + 8}" y="${top - 30}" width="48" height="30" rx="2" fill="none" stroke="${RED}" stroke-width="2.5"${DASH}/>`;
+  const flatGround = (x: number): string => box(x, gy, 64, 30, SAND, 'none', 0) + line(`M${x} ${gy}H${x + 64}`);
+  let dots = '';
+  for (const [dx, dy] of [[12, 112], [22, 116], [32, 111], [42, 116], [52, 112]] as const) dots += `<circle cx="${tile(0) + dx}" cy="${dy}" r="1.5" fill="${INK}"/>`;
+  // The raised base's ground falls away to the left, so its posts have different lengths.
+  const x4 = tile(3);
+  const slopeY = (x: number): number => 124 - (16 * (x - x4)) / 64;
+  const legL = x4 + 10;
+  const legR = x4 + 52;
+  return svg('Five kinds of base from the side, each with the pod on it: a gravel pad, a concrete slab, a wood deck, a raised base on posts, and flat ground with nothing under the pod',
+    line('M70 44V150M138 44V150M206 44V150M274 44V150', INK_LT, 1.5, DASH)
+    // 1 gravel pad
+    + flatGround(tile(0)) + box(tile(0) + 4, 108, 56, 12, INK_LT, INK, 1.5, 2) + dots + podOn(tile(0), 108)
+    // 2 concrete slab
+    + flatGround(tile(1)) + box(tile(1) + 4, 104, 56, 16, WHITE, INK, 2, 1) + podOn(tile(1), 104)
+    // 3 existing deck
+    + flatGround(tile(2)) + box(tile(2) + 8, 102, 5, 18, INK, INK, 1, 1) + box(tile(2) + 51, 102, 5, 18, INK, INK, 1, 1)
+    + box(tile(2) + 4, 96, 56, 6, SAND_LT, INK, 2, 1) + podOn(tile(2), 96)
+    // 4 raised base
+    + shape(`M${x4} 124L${x4 + 64} 108V150H${x4}z`, SAND, 'none', 0) + line(`M${x4} 124L${x4 + 64} 108`)
+    + box(legL - 2, 100, 5, slopeY(legL) - 100, INK, INK, 1, 1) + box(legR - 2, 100, 5, slopeY(legR) - 100, INK, INK, 1, 1)
+    + box(x4 + 4, 94, 56, 6, SAND_LT, INK, 2, 1) + podOn(x4, 94)
+    // 5 right on the ground
+    + flatGround(tile(4)) + grass(tile(4) + 2, tile(4) + 62, gy) + podOn(tile(4), gy)
+    + ['Gravel', 'Slab', 'Deck', 'Raised', 'Ground'].map((t, i) => label(tile(i) + 32, 172, t, { size: 13 })).join('')
+    + [0, 1, 2, 3, 4].map((i) => callout(i + 1, tile(i) + 32, 28)).join(''));
+}
+
+/**
+ * The kit: flat pieces on the left, a wall with an opening in the middle (marked with the smallest
+ * opening, KIT_ACCESS_FT) and the spot on the right. Callout 1 is the pieces, callout 2 the opening.
+ * The largest piece's size is still an open question (spec 11 item 5), so it is not drawn.
+ */
+export function kitDrawing(): string {
+  return svg(`A kit of flat pieces on the left, a wall with an opening ${KIT_ACCESS_FT} ft wide in the middle, and the spot for the pod on the right`,
+    ground()
+    + box(110, 50, 120, 110, SAND_LT) + box(150, 74, 40, 86, WHITE, INK, 2)
+    + line('M110 50H230', INK, 4)
+    + dimH(152, 188, 100) + label(170, 90, `${KIT_ACCESS_FT} ft`, { bold: true, size: 14, color: RED })
+    + `<g transform="rotate(-5 40 160)">${box(14, 92, 16, 68, SAND, INK, 2, 2)}${box(32, 100, 16, 60, SAND, INK, 2, 2)}${box(50, 108, 16, 52, SAND, INK, 2, 2)}</g>`
+    + label(44, 184, 'kit pieces', { size: 13 }) + label(170, 184, 'door or gate', { size: 13 })
+    + line('M76 146H236', INK, 2, DASH) + arrowHead(244, 146, 0, INK)
+    + podTop(252, 116, 80, 44)
+    + callout(1, 40, 74) + callout(2, 170, 122));
 }

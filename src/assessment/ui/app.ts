@@ -1,31 +1,32 @@
-// Screen 2: the card on top, one question at a time below, then Your plan, and the lead form behind
-// the CTAs (spec 5.2, 5.3, 6, 7). Owns the state, keeps it in sessionStorage, and re-renders the pieces.
+// Screen 2: the card on top, one question at a time below, then the verdict, and the lead form behind
+// the CTAs (spec 5.2, 5.3, 5.4, 7). Owns the state, keeps it in sessionStorage, and re-renders the pieces.
 // Storage errors are not caught: if sessionStorage fails the client should see it fail.
-import type { Cta, SubmissionPayload } from '../../server/airtable-fields';
+import { CTAS, type Cta, type SubmissionPayload } from '../../server/airtable-fields';
 import { MODELS, MULE_TURN_FT } from '../core/data';
+import { handoffAnswers, handoffUrl, PERMIT_GUIDE_URL } from '../core/handoff';
 import { lookupLocation } from '../core/location';
 import { leadTime, priceRecommendation } from '../core/pricing';
-import { QUESTION_ORDER, visibleQuestions } from '../core/questions';
-import { recommend } from '../core/rules';
+import { PRICE_SCREEN_EXTRAS, QUESTION_ORDER, visibleQuestions } from '../core/questions';
+import { recommend, minClearance } from '../core/rules';
+import { verdictRange } from '../core/verdict-range';
 import type { Answers, ModelId, PlannerSnapshot, QuestionId } from '../core/types';
 import { renderCard } from './card';
 import { describeChange } from './copy';
-import { renderFailure, renderLeadForm, renderSaved, renderSaving, type Contact } from './lead-form';
-import { renderPlan } from './plan-view';
+import { renderFailure, renderLeadForm, renderSaving, type Contact } from './lead-form';
 import { buildReadable, renderPrintSummary } from './print';
 import { renderQuestion } from './question-view';
+import { renderVerdict } from './verdict-view';
 
 export interface AppDeps {
   fetchFn: typeof fetch;
   storage: Storage;
   navigate: (url: string) => void;
-  print: () => void;
 }
 
 // Bump the key whenever Answers or the visibility rules change: restore() throws on a hidden current question.
-const STORAGE_KEY = 'minio-assessment-v3';
-const SUBMIT_URL = '/.netlify/functions/submit';
-const CTA_URL = { design: 'https://minioffice.co/quote', talk: 'https://minioffice.co/lets-talk' } as const;
+const STORAGE_KEY = 'minio-assessment-v6';
+const SUBMIT_URL = '/api/submit';
+const TALK_URL = 'https://minioffice.co/lets-talk';
 
 type Step = QuestionId | 'end';
 
@@ -42,8 +43,7 @@ interface State {
 type Flow =
   | { kind: 'form'; cta: Cta }
   | { kind: 'submitting' }
-  | { kind: 'failed'; cta: Cta; message: string }
-  | { kind: 'saved' };
+  | { kind: 'failed'; cta: Cta; message: string };
 
 function div(className: string): HTMLDivElement {
   const el = document.createElement('div');
@@ -86,8 +86,6 @@ export function createApp(root: HTMLElement, deps: AppDeps) {
   let inFlight = false;
   // Phone details sheet. Closed on every CTA and on start(), so nothing opens behind it.
   let cardOpen = false;
-  // The client chose "Continue without saving" after a failed save: Your plan offers printing.
-  let offerPrint = false;
 
   const current = (): State => {
     if (!state) throw new Error('The assessment has not been started');
@@ -117,15 +115,23 @@ export function createApp(root: HTMLElement, deps: AppDeps) {
     if (flow?.kind === 'form') renderLeadForm(slot, s.contact);
     else if (flow?.kind === 'submitting') renderSaving(slot);
     else if (flow?.kind === 'failed') renderFailure(slot, flow.message);
-    else if (flow?.kind === 'saved') renderSaved(slot);
-    else if (s.currentId === 'end') renderPlan(slot, { ...view, offerPrint });
-    else {
-      const visible = visibleQuestions(s.answers);
-      const index = visible.indexOf(s.currentId);
-      if (index < 0) throw new Error(`Question "${s.currentId}" is not visible for these answers`);
+    else if (s.currentId === 'end') {
+      const { rec } = view;
+      renderVerdict(slot, {
+        rec, lead: view.lead, location: view.location,
+        // The model the client ended up with, which can differ from the planner's after "Switch to".
+        snapshot: { ...s.snapshot, model: rec.model },
+        range: rec.method === 'talk' ? null : verdictRange(handoffAnswers(rec.model, s.snapshot.qty, s.answers, rec.base)),
+        saved: s.recordId !== null,
+      });
+    } else {
+      if (!visibleQuestions(s.answers).includes(s.currentId)) {
+        throw new Error(`Question "${s.currentId}" is not visible for these answers`);
+      }
       renderQuestion(slot, {
-        id: s.currentId, index, total: visible.length, model: view.rec.model,
-        value: s.answers[s.currentId], canGoBack: true,
+        id: s.currentId, model: view.rec.model, qty: s.snapshot.qty,
+        value: s.answers[s.currentId], amps: view.rec.amps, canGoBack: true,
+        when: s.answers.when, otherQuote: s.answers.otherQuote,
       });
     }
   }
@@ -152,14 +158,28 @@ export function createApp(root: HTMLElement, deps: AppDeps) {
     return visible[index + 1] ?? 'end';
   }
 
-  function onAnswer(id: QuestionId, value: string): void {
-    if (!QUESTION_ORDER.includes(id)) throw new Error(`Unknown question: ${String(id)}`);
+  function onAnswer(id: QuestionId, value: string | string[]): void {
     const s = current();
+    const extra = (PRICE_SCREEN_EXTRAS as readonly QuestionId[]).includes(id);
+    if (extra && s.currentId !== 'budget') throw new Error(`"${id}" is answered on the price screen only`);
+    if (!extra && !QUESTION_ORDER.includes(id)) throw new Error(`Unknown question: ${String(id)}`);
     const before = compute(s).rec;
-    (s.answers as Record<string, string>)[id] = value;
+    (s.answers as Record<string, string | string[]>)[id] = value;
     change = describeChange(before, compute(s).rec);
-    // "I'm not sure" stays on the question with the how-to-measure help open; Next moves on.
-    goTo(value === 'unsure' ? id : nextAfter(id));
+    // The price screen never moves on by itself: the budget, when and other quotes are all on it, and
+    // Continue moves on (spec 5.1). It redraws in place with focus back on the button pressed, so a tap
+    // lower down does not jump to the title. Elsewhere "I'm not sure" stays on the question with the
+    // how-to-measure help open, and Next moves on.
+    if (id === 'budget' || extra) {
+      s.currentId = 'budget';
+      save();
+      render(false);
+      const pressed = panelHost.querySelector<HTMLElement>(`[data-question="${id}"] [aria-pressed="true"]`);
+      if (!pressed) throw new Error(`The price screen shows no pressed button for "${id}"`);
+      pressed.focus();
+      return;
+    }
+    goTo(!Array.isArray(value) && value === 'unsure' ? id : nextAfter(id));
   }
 
   function onBack(): void {
@@ -186,10 +206,15 @@ export function createApp(root: HTMLElement, deps: AppDeps) {
   }
 
   function finish(cta: Cta): void {
-    if (cta === 'save') { flow = { kind: 'saved' }; render(true); return; }
     flow = null;
     render(false);
-    deps.navigate(CTA_URL[cta]);
+    if (cta === 'talk') { deps.navigate(TALK_URL); return; }
+    const s = current();
+    const { rec } = compute(s);
+    // After "Continue without saving" on a first save there is no record id: open the Permit Guide plain.
+    deps.navigate(s.recordId
+      ? handoffUrl(PERMIT_GUIDE_URL, s.recordId, handoffAnswers(rec.model, s.snapshot.qty, s.answers, rec.base))
+      : PERMIT_GUIDE_URL);
   }
 
   async function submit(cta: Cta): Promise<void> {
@@ -225,7 +250,9 @@ export function createApp(root: HTMLElement, deps: AppDeps) {
     finish(cta);
   }
 
-  function onCta(cta: Cta): void {
+  function onCta(detail: unknown): void {
+    if (!CTAS.includes(detail as Cta)) throw new Error(`Unknown cta: ${String(detail)}`);
+    const cta = detail as Cta;
     if (inFlight) return;
     cardOpen = false;
     if (current().contact.email === '') {
@@ -239,10 +266,10 @@ export function createApp(root: HTMLElement, deps: AppDeps) {
   const on = <T>(type: string, handler: (detail: T) => void): void => {
     root.addEventListener(type, (e) => handler((e as CustomEvent<T>).detail));
   };
-  on<{ id: QuestionId; value: string }>('minio:answer', (d) => onAnswer(d.id, d.value));
+  on<{ id: QuestionId; value: string | string[] }>('minio:answer', (d) => onAnswer(d.id, d.value));
   on<void>('minio:next', () => { const id = current().currentId; if (id !== 'end') goTo(nextAfter(id)); });
   on<void>('minio:back', onBack);
-  on<Cta>('minio:cta', onCta);
+  on<unknown>('minio:cta', onCta);
   on<ModelId>('minio:switch-model', (model) => {
     const s = current();
     const cleared = clearModelRelativeAnswers(s.answers, s.modelOverride ?? s.snapshot.model, model);
@@ -275,12 +302,12 @@ export function createApp(root: HTMLElement, deps: AppDeps) {
   on<void>('minio:continue', () => {
     const f = flow;
     if (f?.kind !== 'failed') return;
-    if (f.cta === 'save') { flow = null; offerPrint = true; render(true); } else finish(f.cta);
+    finish(f.cta);
   });
-  on<void>('minio:print', () => deps.print());
-  on<void>('minio:dismiss', () => { flow = null; render(true); });
 
   return {
+    /** The planner's clearance toast calls this, so the toast and the plan card can never disagree. */
+    minClearance,
     /** Called when the client leaves the yard planner. Keeps the answers, takes the new snapshot. */
     start(snapshot: PlannerSnapshot): void {
       const stored = load();
@@ -297,7 +324,6 @@ export function createApp(root: HTMLElement, deps: AppDeps) {
       flow = null;
       change = null;
       cardOpen = false;
-      offerPrint = false;
       state.currentId = visibleQuestions(state.answers)[0]!;
       save();
       render(true);

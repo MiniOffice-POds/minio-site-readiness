@@ -1,7 +1,7 @@
 import { specValues } from './values';
 
 const params = new URLSearchParams(window.location.search);
-const values = specValues(params.get('model'), params.get('door'));
+const values = specValues(params.get('model'), params.get('door'), params.get('amps'));
 
 const content = document.getElementById('spec-content');
 const missing = document.getElementById('spec-missing');

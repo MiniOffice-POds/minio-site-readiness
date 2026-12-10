@@ -1,5 +1,6 @@
 // Client-facing walk-through steps for "Your plan" (spec 6.2). Pure: recommendation and location
 // in, plain-English steps out. Fred reviews every string here.
+import { KIT_ACCESS_FT } from '../core/data';
 import type { Location, Method, Recommendation } from '../core/types';
 import { noteText } from './copy';
 
@@ -8,6 +9,8 @@ export interface PlanStep {
   title: string;
   lines: string[];
   link: { href: string; label: string } | null;
+  /** A small picture-and-list explainer under the step. Only the Delivery step of a kit has one. */
+  explainer?: { title: string; items: string[] };
 }
 
 const DELIVERY_LINE: Record<Method, string> = {
@@ -16,6 +19,19 @@ const DELIVERY_LINE: Record<Method, string> = {
   crane: 'A crane lifts your pod from the street onto the spot.',
   kit: 'Your pod arrives as a kit, and a local crew builds it on the spot.',
   talk: "We'll work out the best way in with you on a call.",
+};
+
+/**
+ * Under Delivery when the pod comes as a kit (spec 7). Item n matches callout n in kitDrawing. The largest
+ * piece's size is left out until spec 11 item 5 is answered.
+ * DRAFT for Fred: Fred reviews every string here.
+ */
+export const KIT_EXPLAINER: { title: string; items: string[] } = {
+  title: 'How a kit arrives',
+  items: [
+    'The pod comes as a set of pieces instead of one box.',
+    `The pieces have to fit through the smallest opening on the way in, like a regular door or gate at least ${KIT_ACCESS_FT} ft wide.`,
+  ],
 };
 
 const WATER_LINE = 'Your pod will need a licensed plumber to connect it to your water and sewer. We can help coordinate one, or if you have someone you trust, even better.';
@@ -31,7 +47,9 @@ function deliveryStep(rec: Recommendation, location: Location | null): PlanStep 
   for (const code of rec.notes) {
     if (code === 'softGround' || code === 'kitUnloading') lines.push(noteText(code));
   }
-  return { id: 'delivery', title: 'Delivery', lines, link: null };
+  const step: PlanStep = { id: 'delivery', title: 'Delivery', lines, link: null };
+  if (rec.method === 'kit') step.explainer = KIT_EXPLAINER;
+  return step;
 }
 
 function baseStep(rec: Recommendation, location: Location | null): PlanStep {
@@ -49,6 +67,10 @@ function baseStep(rec: Recommendation, location: Location | null): PlanStep {
     case 'existing':
       lines.push("Your pod goes on your existing base. We'll confirm it's big enough and level.");
       break;
+    case 'ground':
+      // DRAFT for Fred (spec section 11 item 4): kept neutral until what the pod sits on is confirmed.
+      lines.push("Your pod can go right on the ground there. We'll confirm the details with you.");
+      break;
     case 'raised':
       lines.push("The ground is too steep for a gravel pad, so the pod needs a raised base. We'll price it with you in person.");
       break;
@@ -59,14 +81,14 @@ function baseStep(rec: Recommendation, location: Location | null): PlanStep {
 
 function powerStep(rec: Recommendation, location: Location | null): PlanStep {
   const lines = [
-    'An electrician adds an outdoor outlet near the pod and a breaker in your panel, and checks your panel has room.',
+    `An electrician adds a ${rec.amps}-amp outdoor outlet near the pod and a breaker in your panel, and checks your panel has room.`,
     'Your electrician or general contractor can handle this. Give them this sheet.',
   ];
   if (location?.inCoverage === true) lines.push('Or we can help arrange one for you.');
   if (rec.hardSurface) lines.push('Your electrician will plan the route around or under the paved part.');
   return {
     id: 'power', title: 'Power', lines,
-    link: { href: `contractor/power.html?model=${rec.model}&door=standard`, label: 'Get the power spec for your contractor' },
+    link: { href: `contractor/power.html?model=${rec.model}&door=standard&amps=${rec.amps}`, label: 'Get the power spec for your contractor' },
   };
 }
 

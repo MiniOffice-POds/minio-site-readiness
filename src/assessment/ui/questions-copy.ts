@@ -11,6 +11,8 @@ export interface QuestionCopy {
   help: string;
   /** The numbered how-to-measure steps. Step n matches callout n in the drawing. */
   steps: string[];
+  /** 'choice' (default): one button per option. 'text': free text with Skip. 'multi': several options at once, ticked then confirmed with Next. */
+  kind?: 'choice' | 'text' | 'multi';
   /** A contractor spec sheet linked from the how-to-measure section (spec 9). */
   specLink?: 'base' | 'power';
 }
@@ -35,10 +37,90 @@ export const PANEL_EXPLAINER: { title: "What's an electrical panel?"; paragraphs
   ],
 };
 
+/**
+ * Shown in the how-to-measure section of the panel question, under the panel explainer (spec 7). Item n
+ * matches callout n in powerOptionsDrawing. States no amperage and names no parts.
+ * DRAFT for Fred: Fred reviews every string here.
+ */
+export const POWER_EXPLAINER: { title: string; items: string[] } = {
+  title: 'Two ways power gets to the pod',
+  items: [
+    'An outdoor outlet and a cord. An electrician puts an outdoor outlet near the pod, like the ones at an RV site, and a cord plugs the pod into it.',
+    'A buried line. An electrician runs a line under the ground from your panel to the pod and connects it straight in.',
+  ],
+};
+
+/**
+ * Shown in the how-to-measure section of the existing-base question (spec 7). Item n matches callout n in
+ * baseOptionsDrawing. The last two lines follow the Base step's wording in plan-copy.ts.
+ * DRAFT for Fred: Fred reviews every string here.
+ */
+export const BASE_EXPLAINER: { title: string; items: string[] } = {
+  title: 'Kinds of base',
+  items: [
+    'A gravel pad: a flat bed of packed gravel.',
+    'A concrete slab: a flat, solid concrete surface, like a patio.',
+    'An existing deck: a wood deck you already have. We check that it is big enough and level.',
+    "A raised base: used when the ground is too steep for a gravel pad. We'll price it with you in person.",
+    "Right on the ground: flat grass or dirt with nothing under the pod. We'll confirm the details with you.",
+  ],
+};
+
 export function questionCopy(id: QuestionId, model: ModelId): QuestionCopy {
   const m = MODELS[model];
   const turnFt = MULE_TURN_FT[model];
   switch (id) {
+    case 'budget':
+      return {
+        title: 'Still interested?', // DRAFT for Fred
+        options: [
+          { value: 'yes', label: 'Yes' },
+          { value: 'stretch', label: "It's a stretch" },
+          { value: 'over', label: "It's more than I planned" },
+          { value: 'unsure', label: 'Not sure yet' },
+        ],
+        // DRAFT for Fred: shown under the two price lines on the price screen. There is nothing to measure, so no steps.
+        help: 'Some yards and setups cost more. Your exact price comes in your quote.',
+        steps: [],
+      };
+
+    // when and otherQuote sit on the price screen under the budget, about the client, not the spot:
+    // no how-to-measure help, so no steps.
+    case 'when':
+      return {
+        title: 'When do you want it?', // DRAFT for Fred
+        options: [
+          { value: 'asap', label: 'As soon as possible' },
+          { value: '1to3', label: 'In 1 to 3 months' },
+          { value: '3to6', label: 'In 3 to 6 months' },
+          { value: 'later', label: 'Later than that' },
+          { value: 'exploring', label: 'Just exploring' },
+        ],
+        help: '',
+        steps: [],
+      };
+
+    case 'otherQuote':
+      return {
+        title: 'Have you gotten other quotes?', // DRAFT for Fred
+        options: [
+          { value: 'yes', label: 'Yes' },
+          { value: 'no', label: 'Not yet' },
+        ],
+        help: '',
+        steps: [],
+      };
+
+    // DRAFT for Fred (spec 6.3): one optional box at the end of "Getting it there"; the text goes to the rep.
+    case 'accessNotes':
+      return {
+        kind: 'text',
+        title: 'Anything else we should know?',
+        options: [],
+        help: 'Is there something about the way in that we should know? For example a narrow gate, a steep driveway or a tricky neighbor. You can skip this.',
+        steps: [],
+      };
+
     case 'zip':
       return {
         title: "What's the ZIP code where the pod is going?",
@@ -47,16 +129,18 @@ export function questionCopy(id: QuestionId, model: ModelId): QuestionCopy {
         steps: ['Check the address of the spot where the pod is going and find its ZIP code.'],
       };
 
-    case 'bathroom':
+    case 'inside':
       return {
-        title: 'Will the pod have a bathroom?',
+        kind: 'multi',
+        title: 'What will the pod have inside?',
         options: [
-          { value: 'none', label: 'No bathroom' },
           { value: 'half', label: 'A half bath (toilet and sink)' },
           { value: 'shower', label: 'A bath with a shower' },
+          { value: 'kitchenette', label: 'A kitchenette' },
+          { value: 'none', label: 'None of these' },
           NOT_SURE,
         ],
-        help: 'A half bath has a toilet and a sink. The other choice adds a shower. A licensed plumber connects the pod to water and sewer.',
+        help: 'Pick everything that applies. A half bath has a toilet and a sink. The other choice adds a shower, so you can pick one or the other. A licensed plumber connects a bathroom to water and sewer. A kitchenette is a small kitchen area.',
         steps: [
           'Look at the half bath in the drawing: a toilet and a sink.',
           'Look at the bath with a shower, which adds a shower stall.',
@@ -148,7 +232,8 @@ export function questionCopy(id: QuestionId, model: ModelId): QuestionCopy {
 
     case 'pathGround':
       return {
-        title: "What's the way in like underfoot?",
+        // DRAFT for Fred: reworded from "What's the way in like underfoot?" (spec 6.3)
+        title: "What's the ground like on the way in?",
         options: [
           { value: 'solid', label: `Solid, flat or a gentle slope (under about ${MULE_MAX_SLOPE_DEG}°)` },
           { value: 'soft', label: 'Soft ground, like a lawn' },
@@ -247,6 +332,24 @@ export function questionCopy(id: QuestionId, model: ModelId): QuestionCopy {
           'Read the slope on the screen.',
         ],
         specLink: 'base',
+      };
+
+    case 'surface':
+      return {
+        title: 'What is the flat ground at the spot?',
+        options: [
+          { value: 'grass', label: 'Grass or lawn' },
+          { value: 'dirt', label: 'Dirt' },
+          { value: 'other', label: 'Something else, like sand or rock' },
+          NOT_SURE,
+        ],
+        // DRAFT for Fred: states no unconfirmed fact about what the pod can sit on.
+        help: 'Look at what covers the ground where the pod goes and pick the closest match. If it is something else, like sand, rock or pavers, pick that. Either way, we will confirm with you what the pod sits on.',
+        steps: [
+          'Go to the spot where the pod will go.',
+          'Look at what covers the ground there.',
+          'Pick the closest match.',
+        ],
       };
 
     case 'panelDistance':

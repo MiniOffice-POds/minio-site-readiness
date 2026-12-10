@@ -1,12 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { planSteps } from '../../src/assessment/ui/plan-copy';
+import { KIT_EXPLAINER, planSteps } from '../../src/assessment/ui/plan-copy';
+import { KIT_ACCESS_FT } from '../../src/assessment/core/data';
 import { headline, noteText } from '../../src/assessment/ui/copy';
 import { recommend } from '../../src/assessment/core/rules';
 import { lookupLocation } from '../../src/assessment/core/location';
 import type { Location, PlannerSnapshot, Recommendation } from '../../src/assessment/core/types';
 
 const snapshot: PlannerSnapshot = {
-  model: 'sixteen', rotation: 0, yardW: 40, yardD: 30, podX: 20, podY: 15, podUse: 'office', objects: [],
+  model: 'sixteen', rotation: 0, yardW: 40, yardD: 30, lot: { shape: 'rect' }, podX: 20, podY: 15, podUse: 'office', qty: 1, objects: [],
 };
 const rec = (o: Partial<Recommendation>): Recommendation => ({ ...recommend(snapshot, {}), ...o });
 
@@ -33,7 +34,7 @@ describe('planSteps', () => {
     expect(steps[1]!.lines).toEqual(['A local contractor lays a gravel pad. Mini·O arranges this.']);
     expect(steps[1]!.link).toBeNull();
     expect(steps[2]!.lines).toContain('Or we can help arrange one for you.');
-    expect(steps[2]!.link!.href).toBe('contractor/power.html?model=sixteen&door=standard');
+    expect(steps[2]!.link!.href).toBe('contractor/power.html?model=sixteen&door=standard&amps=30');
     expect(steps[2]!.link!.label).toBe('Get the power spec for your contractor');
   });
   it('outside coverage: own contractor, sheets linked, no arranging offer', () => {
@@ -46,7 +47,7 @@ describe('planSteps', () => {
   it('power lines, in order', () => {
     const lines = planSteps(rec({ hardSurface: true }), seattleCovered)[2]!.lines;
     expect(lines).toEqual([
-      'An electrician adds an outdoor outlet near the pod and a breaker in your panel, and checks your panel has room.',
+      'An electrician adds a 30-amp outdoor outlet near the pod and a breaker in your panel, and checks your panel has room.',
       'Your electrician or general contractor can handle this. Give them this sheet.',
       'Or we can help arrange one for you.',
       'Your electrician will plan the route around or under the paved part.',
@@ -71,12 +72,28 @@ describe('planSteps', () => {
     expect(base('existing').link).toBeNull();
     expect(base('raised').lines).toEqual(['The ground is too steep for a gravel pad, so the pod needs a raised base. We\'ll price it with you in person.']);
     expect(base('raised').link).toBeNull();
+    // Draft for Fred (spec 11 item 4): neutral, no cost and no claim about what the pod sits on.
+    expect(base('ground').lines).toEqual(["Your pod can go right on the ground there. We'll confirm the details with you."]);
+    expect(base('ground').link).toBeNull();
   });
   it('bathroom adds the water step, verbatim', () => {
     const water = planSteps(rec({ bathroom: 'half' }), null).find(s => s.id === 'water')!;
     expect(water.lines).toEqual(['Your pod will need a licensed plumber to connect it to your water and sewer. We can help coordinate one, or if you have someone you trust, even better.']);
     expect(water.link).toBeNull();
     expect(planSteps(rec({ bathroom: 'none' }), null).some(s => s.id === 'water')).toBe(false);
+  });
+  it('the Power step names the amperage in plain words, client electrician first, then the offer', () => {
+    const power = (r: Recommendation) => planSteps(r, seattleCovered)[2]!;
+    const p30 = power(rec({ amps: 30 }));
+    expect(p30.lines).toEqual([
+      'An electrician adds a 30-amp outdoor outlet near the pod and a breaker in your panel, and checks your panel has room.',
+      'Your electrician or general contractor can handle this. Give them this sheet.',
+      'Or we can help arrange one for you.',
+    ]);
+    expect(p30.link!.href).toBe('contractor/power.html?model=sixteen&door=standard&amps=30');
+    const p50 = power(rec({ amps: 50 }));
+    expect(p50.lines[0]).toBe('An electrician adds a 50-amp outdoor outlet near the pod and a breaker in your panel, and checks your panel has room.');
+    expect(p50.link!.href).toBe('contractor/power.html?model=sixteen&door=standard&amps=50');
   });
   it('take-down, ramps and hard surface lines', () => {
     const s = planSteps(rec({ method: 'shedMule', takeDown: 'fence', ramps: true, hardSurface: true }), null);
@@ -98,6 +115,21 @@ describe('planSteps', () => {
     const variants = [rec({ bathroom: 'shower', method: 'kit' }), rec({ method: 'talk', base: 'raised' })];
     const blob = variants.flatMap(r => [headline(r), ...planSteps(r, outside).flatMap(s => s.lines)]).join(' ').toLowerCase();
     for (const w of ['permit', 'septic', 'amperage']) expect(blob).not.toContain(w);
-    expect(blob).not.toMatch(/\bamps?\b|\b(30|50) ?a\b/);
+    expect(blob).not.toMatch(/\b(30|50) ?a\b|\bvolts?\b/); // the Power step says "30-amp" in plain words, never "30A"
+  });
+  it('the kit explainer sits under Delivery for a kit and nowhere else', () => {
+    const kit = planSteps(rec({ method: 'kit' }), null);
+    expect(kit[0]!.explainer).toEqual(KIT_EXPLAINER);
+    expect(kit.slice(1).every((s) => s.explainer === undefined)).toBe(true);
+    for (const method of ['tiltTrailer', 'shedMule', 'crane', 'talk'] as const) {
+      expect(planSteps(rec({ method }), null).every((s) => s.explainer === undefined), method).toBe(true);
+    }
+  });
+  it('the kit explainer names the 3 ft opening, no price and no piece size', () => {
+    const blob = [KIT_EXPLAINER.title, ...KIT_EXPLAINER.items].join(' ');
+    expect(blob).toContain(`${KIT_ACCESS_FT} ft`);
+    expect(blob).not.toContain('$');
+    expect(blob.replace(`${KIT_ACCESS_FT} ft`, '')).not.toMatch(/\d/); // the largest piece's size is still an open question
+    expect(blob).not.toMatch(/—|–/);
   });
 });

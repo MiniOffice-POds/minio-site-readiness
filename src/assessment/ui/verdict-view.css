@@ -1,0 +1,59 @@
+/* The verdict screen (spec 5.4), the finish after the last question. Same fonts, colours and buttons
+   as the card (card.css) and the step-by-step plan (plan-view.css). */
+.mo-verdict {
+  --mo-red: #ED3648;
+  --mo-ink: #1f2328;
+  --mo-muted: #5b636b;
+  --mo-line: #e3e5e8;
+  --mo-green: #2e7d4f;
+  box-sizing: border-box;
+  color: var(--mo-ink);
+  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.mo-verdict *, .mo-verdict *::before, .mo-verdict *::after { box-sizing: inherit; }
+
+.mo-verdict__title { margin: 0 0 16px; font-size: 24px; line-height: 1.25; }
+.mo-verdict__title:focus { outline: none; }
+
+.mo-verdict__yard {
+  margin: 0 0 16px; padding: 8px; border: 1px solid var(--mo-line); border-radius: 12px; background: #fff;
+}
+.mo-verdict__yard svg { display: block; width: 100%; height: auto; max-height: 360px; }
+
+/* The green checks. */
+.mo-verdict__checks { margin: 0 0 16px; padding: 0; list-style: none; }
+.mo-verdict__checks li { position: relative; margin: 0 0 8px; padding-left: 32px; font-size: 16px; font-weight: 600; }
+.mo-verdict__checks li::before {
+  content: ""; position: absolute; left: 0; top: 1px;
+  width: 22px; height: 22px; border-radius: 50%; background: var(--mo-green);
+}
+.mo-verdict__checks li::after {
+  content: ""; position: absolute; left: 8px; top: 5px;
+  width: 6px; height: 11px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+
+.mo-verdict__confirm { margin: 0 0 16px; padding: 10px 12px; background: #f7f8f9; border-radius: 8px; font-size: 14px; }
+.mo-verdict__confirm h3 { margin: 0 0 4px; font-size: 14px; }
+.mo-verdict__confirm ul { margin: 0; padding-left: 20px; }
+.mo-verdict__talk { margin: 8px 0 0; font-weight: 600; }
+
+.mo-verdict__range { margin: 0 0 16px; font-size: 20px; font-weight: 700; line-height: 1.3; }
+.mo-verdict__saved {
+  margin: 0 0 16px; padding: 10px 12px; font-size: 14px;
+  background: #eef7f1; border-left: 3px solid var(--mo-green); border-radius: 4px;
+}
+
+.mo-verdict__actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+
+.mo-verdict__plan { margin: 0 0 8px; border: 1px solid var(--mo-line); border-radius: 12px; background: #fff; }
+.mo-verdict__plan > summary { padding: 12px 16px; font-weight: 600; color: var(--mo-red); cursor: pointer; }
+.mo-verdict__plan > summary:focus-visible { outline: 3px solid var(--mo-ink); outline-offset: 2px; }
+.mo-verdict__plan > .mo-plan { padding: 0 12px 4px; }
+
+.mo-verdict__back { display: block; padding: 8px 0; border: 0; background: none; color: var(--mo-muted); font: inherit; text-decoration: underline; cursor: pointer; }
+.mo-verdict__back:focus-visible { outline: 3px solid var(--mo-ink); outline-offset: 2px; }
+
+@media (max-width: 767px) {
+  .mo-verdict__title { font-size: 22px; }
+  .mo-verdict__range { font-size: 18px; }
+}

@@ -1,12 +1,22 @@
 import { MODELS } from './data';
 import { isCraneRuledOut, isMuleRuledOut, isRemoved, visibleQuestions } from './questions';
 import type {
-  Answers, BaseKind, Method, ModelId, NoteCode, PlannerSnapshot, ReasonCode, Recommendation, ToCheckCode,
+  Answers, BaseKind, Method, ModelId, NoteCode, PlannerSnapshot, ReasonCode, Recommendation, ToCheckCode, YardObject,
 } from './types';
 
+/** The notch of an L-shaped lot as a box, in the same centre and size form as a yard object. */
+function notchBox(snapshot: PlannerSnapshot): YardObject | null {
+  const lot = snapshot.lot;
+  if (lot.shape !== 'L') return null;
+  const x = lot.notchCorner === 'tl' || lot.notchCorner === 'bl' ? lot.notchW / 2 : snapshot.yardW - lot.notchW / 2;
+  const y = lot.notchCorner === 'tl' || lot.notchCorner === 'tr' ? lot.notchD / 2 : snapshot.yardD - lot.notchD / 2;
+  return { type: 'notch', x, y, w: lot.notchW, h: lot.notchD };
+}
+
 /**
- * Smallest gap in feet between the pod's rectangle and any object's bounding box or the yard edge.
- * 0 when the pod overlaps an object or sits past the yard edge. Uses the snapshot's model;
+ * Smallest gap in feet between the pod's rectangle and any object's bounding box or the lot's edges.
+ * For an L-shaped lot the notch counts like an object, so its edges are measured too.
+ * 0 when the pod overlaps an object or the notch, or sits past the yard edge. Uses the snapshot's model;
  * `recommend` passes the effective model (override or snapshot) in.
  */
 export function minClearance(snapshot: PlannerSnapshot): number {
@@ -19,7 +29,8 @@ export function minClearance(snapshot: PlannerSnapshot): number {
     snapshot.podY - h / 2,
     snapshot.yardD - (snapshot.podY + h / 2),
   );
-  for (const o of snapshot.objects) {
+  const notch = notchBox(snapshot);
+  for (const o of notch ? [...snapshot.objects, notch] : snapshot.objects) {
     const dx = Math.max(0, Math.abs(snapshot.podX - o.x) - (w + o.w) / 2);
     const dy = Math.max(0, Math.abs(snapshot.podY - o.y) - (h + o.h) / 2);
     gap = Math.min(gap, Math.hypot(dx, dy));
@@ -51,10 +62,16 @@ function baseFor(answers: Answers): { base: BaseKind; baseReason: ReasonCode | n
     case 'gravel': return { base: 'existing', baseReason: 'existingBase', code: 'baseGravel' };
     case 'deck': return { base: 'existing', baseReason: 'existingBase', code: 'baseDeck' };
     default:
-      // groundFlat is only asked (and so only counts) when there is no existing base.
-      return answers.existingBase === 'none' && answers.groundFlat === 'steep'
-        ? { base: 'raised', baseReason: 'steepGround', code: null }
-        : { base: 'gravel', baseReason: null, code: null };
+      // groundFlat is only asked (and so only counts) when there is no existing base, and
+      // surface only when that ground is also flat.
+      if (answers.existingBase === 'none' && answers.groundFlat === 'steep') {
+        return { base: 'raised', baseReason: 'steepGround', code: null };
+      }
+      if (answers.existingBase === 'none' && answers.groundFlat === 'flat'
+        && (answers.surface === 'grass' || answers.surface === 'dirt')) {
+        return { base: 'ground', baseReason: 'surfaceGround', code: null };
+      }
+      return { base: 'gravel', baseReason: null, code: null };
   }
 }
 
@@ -64,24 +81,44 @@ export function recommend(snapshot: PlannerSnapshot, answers: Answers, modelOver
   const { method, craneFrom, methodReason } = methodFor(answers);
   const { base, baseReason, code } = baseFor(answers);
 
-  const bathroom = answers.bathroom === 'half' || answers.bathroom === 'shower' ? answers.bathroom : 'none';
+  const inside = answers.inside ?? [];
+  if (inside.includes('half') && inside.includes('shower')) {
+    throw new Error('recommend: "inside" has both a half bath and a bath with a shower');
+  }
+  const bathroom = inside.includes('shower') ? 'shower' : inside.includes('half') ? 'half' : 'none';
+  const kitchenette = inside.includes('kitchenette');
+  // A 30A hookup that turns out too small is the costlier mistake, so "not sure" counts as 50A.
+  const amps = bathroom !== 'none' || kitchenette || inside.includes('unsure') ? 50 : 30;
   // Only when the question is still asked: a stale fence answer must not survive a change to a wide path.
   const takeDown = method === 'shedMule' && visible.includes('removable')
     && (answers.removable === 'fence' || answers.removable === 'other') ? answers.removable : null;
   const ramps = method === 'shedMule' && answers.pathGround === 'shortSteps';
   const hardSurface = answers.panelRoute === 'hard' || answers.panelRoute === 'both';
 
-  const toCheck: ToCheckCode[] = visible.filter((id) => answers[id] === 'unsure');
+  // "Not sure yet" on the budget is not something to check; only a stretch or an over-budget answer is.
+  // when and otherQuote have their own rep lines below. accessNotes is free text, so it is never
+  // compared with 'unsure': a client can type that word.
+  const toCheck: ToCheckCode[] = visible.filter((id) => {
+    switch (id) {
+      case 'budget': return answers.budget === 'stretch' || answers.budget === 'over';
+      case 'when': case 'otherQuote': case 'accessNotes': return false;
+      case 'inside': return inside.includes('unsure'); // an array is never === 'unsure'
+      default: return answers[id] === 'unsure';
+    }
+  });
   if (code) toCheck.push(code);
+  if (answers.when === 'asap') toCheck.push('timing');
+  if (answers.otherQuote === 'yes') toCheck.push('otherQuote');
 
   const notes: NoteCode[] = [];
   if (visible.includes('pathGround') && answers.pathGround === 'soft') notes.push('softGround');
   if (model === 'twelve' && bathroom === 'shower') notes.push('twelveHalfBathOnly');
   if (method === 'kit') notes.push('kitUnloading');
   if (minClearance({ ...snapshot, model }) < 3) notes.push('clearance');
+  if (answers.when === 'asap') notes.push('timing');
 
   return {
-    model, method, craneFrom, base, methodReason, baseReason, bathroom, door: 'standard',
+    model, method, craneFrom, base, methodReason, baseReason, bathroom, kitchenette, amps, door: 'standard',
     ramps, takeDown, hardSurface, toCheck, notes,
   };
 }
