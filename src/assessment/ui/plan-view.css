@@ -1,4 +1,5 @@
-/* "Your plan" end panel (spec 6). Same fonts, colours and buttons as the card (card.css). */
+/* The step-by-step plan, inside the verdict screen's "See your step-by-step plan" (spec 5.4).
+   Same fonts and colours as the card (card.css). */
 .mo-plan {
   --mo-red: #ED3648;
   --mo-ink: #1f2328;
@@ -10,8 +11,6 @@
 }
 .mo-plan *, .mo-plan *::before, .mo-plan *::after { box-sizing: inherit; }
 
-.mo-plan__title { margin: 0 0 12px; font-size: 22px; line-height: 1.25; }
-.mo-plan__title:focus { outline: none; }
 .mo-plan__note {
   margin: 0 0 12px; padding: 10px 12px; font-size: 14px;
   background: #fff4f5; border-left: 3px solid var(--mo-red); border-radius: 4px;
@@ -40,24 +39,9 @@
 .mo-plan__explainer ol { margin: 0; padding-left: 20px; font-size: 15px; }
 .mo-plan a { color: var(--mo-red); }
 
-.mo-plan__replist { margin: 0 0 16px; padding: 10px 12px; background: #f7f8f9; border-radius: 8px; font-size: 14px; }
-.mo-plan__replist h3 { margin: 0 0 4px; font-size: 14px; }
-.mo-plan__replist ul { margin: 0; padding-left: 20px; }
-.mo-plan__talk { margin: 8px 0 0; font-weight: 600; }
-
 .mo-plan__lead-block { margin: 0 0 16px; }
 .mo-plan__lead, .mo-plan__coverage { margin: 0 0 8px; font-size: 14px; }
 .mo-plan__coverage { color: var(--mo-muted); }
-
-.mo-plan__photos { margin: 0 0 16px; padding: 10px 12px; border: 1px solid var(--mo-line); border-radius: 8px; font-size: 14px; }
-.mo-plan__photos h3 { margin: 0 0 4px; font-size: 16px; }
-.mo-plan__photos p { margin: 0 0 8px; }
-.mo-plan__photo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.mo-plan__photo-actions .mo-btn[aria-pressed="true"] { background: var(--mo-red); color: #fff; }
-
-.mo-plan__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
-.mo-plan__back { display: block; padding: 8px 0; border: 0; background: none; color: var(--mo-muted); font: inherit; text-decoration: underline; cursor: pointer; }
-.mo-plan__back:focus-visible { outline: 3px solid var(--mo-ink); outline-offset: 2px; }
 
 @media (max-width: 767px) {
   .mo-plan__step { padding: 12px 12px 12px 48px; }

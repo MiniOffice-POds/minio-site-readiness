@@ -5,7 +5,9 @@ import type {
   Answers, CostSummary, LeadTime, Location, PlannerSnapshot, PodUse, Recommendation,
 } from '../assessment/core/types';
 
-export type Cta = 'design' | 'talk' | 'save';
+export type Cta = 'design' | 'talk';
+/** Every cta the client can send. 'save' ("Save my plan") was removed in v4 and is unknown like any other. */
+export const CTAS: readonly Cta[] = ['design', 'talk'];
 
 export interface SubmissionPayload {
   recordId?: string;
@@ -43,6 +45,11 @@ export function buildFields(
   if (!model) throw new Error(`Unknown pod model: ${String(p.snapshot.model)}`);
   const qty = p.snapshot.qty;
   if (!Number.isInteger(qty) || qty < 1 || qty > 10) throw new Error(`Invalid pod count: ${String(qty)}`);
+
+  if (!Array.isArray(p.ctaHistory)) throw new Error('ctaHistory must be a list');
+  for (const cta of p.ctaHistory) {
+    if (!CTAS.includes(cta)) throw new Error(`Unknown cta: ${String(cta)}`);
+  }
 
   const now = new Date().toISOString();
   const fields: Record<string, FieldValue> = {

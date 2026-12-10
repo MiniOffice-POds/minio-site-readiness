@@ -14,5 +14,4 @@ window.MiniOAssessment = createApp(root, {
   fetchFn: fetch.bind(window),
   storage: sessionStorage,
   navigate: (url) => window.location.assign(url),
-  print: () => window.print(),
 });

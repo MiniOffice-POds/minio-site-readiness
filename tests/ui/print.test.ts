@@ -5,7 +5,6 @@ import { noteText } from '../../src/assessment/ui/copy';
 import { recommend } from '../../src/assessment/core/rules';
 import { leadTime, priceRecommendation } from '../../src/assessment/core/pricing';
 import { lookupLocation } from '../../src/assessment/core/location';
-import { visibleQuestions } from '../../src/assessment/core/questions';
 import type { Answers, PlannerSnapshot } from '../../src/assessment/core/types';
 import { FIXTURES } from './fixtures';
 
@@ -58,16 +57,11 @@ describe('buildReadable', () => {
     }
   });
 
-  it('adds only an answers line for the photo answer, which is not a question', () => {
-    const base: Answers = { truckAccess: 'unsure' };
-    const without = buildReadable(view(base));
-    for (const photos of ['willSend', 'skip'] as const) {
-      const withPhotos = buildReadable(view({ ...base, photos }));
-      expect(withPhotos.toCheck).toEqual(without.toCheck);
-      expect(withPhotos.answers.startsWith(without.answers)).toBe(true);
-      expect(withPhotos.answers).toContain('Photos or video');
-      expect(visibleQuestions({ ...base, photos })).toEqual(visibleQuestions(base));
-      expect(recommend(snapshot, { ...base, photos }).toCheck).toEqual(recommend(snapshot, base).toCheck);
+  it('has no photo line: the photo section is gone (photos go through the Permit Guide)', () => {
+    for (const [name, answers] of Object.entries(FIXTURES)) {
+      const readable = buildReadable(view(answers, '98101'));
+      expect(readable.answers, name).not.toMatch(/photo/i);
+      expect(readable.toCheck, name).not.toMatch(/photo/i);
     }
   });
 });

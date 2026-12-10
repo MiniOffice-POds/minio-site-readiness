@@ -1,6 +1,5 @@
-// The panels behind the CTAs (spec 7): the lead form, the "saving" and failure states, and the
-// saved confirmation. Built with createElement and textContent only. Buttons dispatch bubbling
-// events; the app decides what they do.
+// The panels behind the CTAs (spec 7): the lead form and the "saving" and failure states. Built with
+// createElement and textContent only. Buttons dispatch bubbling events; the app decides what they do.
 import type { SubmissionPayload } from '../../server/airtable-fields';
 
 export type Contact = SubmissionPayload['contact'];
@@ -112,15 +111,4 @@ export function renderFailure(el: HTMLElement, message: string): void {
     row,
     button('Continue without saving', 'mo-lead__link', () => emit(el, 'minio:continue')),
   );
-}
-
-/** Dispatches `minio:print` or `minio:dismiss`. */
-export function renderSaved(el: HTMLElement): void {
-  el.className = 'mo-lead';
-  const row = h('div', 'mo-lead__row');
-  row.append(
-    button('Print / save as PDF', 'mo-lead__btn mo-lead__btn--primary', () => emit(el, 'minio:print')),
-    button('Back to my questions', 'mo-lead__btn', () => emit(el, 'minio:dismiss')),
-  );
-  el.replaceChildren(h('h2', 'mo-lead__title', 'Saved. A Mini·O advisor will reach out.'), row);
 }

@@ -37,10 +37,6 @@ function lineText(line: CostLine): string {
   return `${LINE_LABEL[line.id]}: ${rangeText(line.low, line.high, line.andUp)}${line.reference ? ' (reference)' : ''}`;
 }
 
-const PHOTO_ANSWER_TEXT: Record<NonNullable<Answers['photos']>, string> = {
-  willSend: 'will send some', skip: 'skipped',
-};
-
 /** One "Question title: answer label" line for each answered question that is on screen. */
 function answerLines(answers: Answers, rec: Recommendation): string[] {
   const lines: string[] = [];
@@ -81,11 +77,8 @@ export function buildReadable(view: PrintView): SubmissionPayload['readable'] {
     notes.push(...cost.side.map(sideItemText));
     notes.push(...cost.lines.filter((l) => l.reference).map(lineText));
   }
-  // The photo request is not a question, so it is added after them. It is for the rep only: the client's printout leaves it out.
-  const answerList = answerLines(answers, rec);
-  if (answers.photos !== undefined) answerList.push(`Photos or video: ${PHOTO_ANSWER_TEXT[answers.photos]}`);
   return {
-    answers: answerList.join('\n'),
+    answers: answerLines(answers, rec).join('\n'),
     toCheck: repLines(answers, rec).join('\n'),
     costNotes: notes.join('\n'),
     method: pills.delivery,

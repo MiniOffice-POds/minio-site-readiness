@@ -1,5 +1,5 @@
 /* Screen 2 page layout, the lead form, and the print rules (spec 5.2, 7). The card, the question
-   view and Your plan style themselves (card.css, question-view.css, plan-view.css). */
+   view, the verdict and the plan style themselves (card.css, question-view.css, verdict-view.css, plan-view.css). */
 .mo-app {
   --mo-red: var(--red, #ED3648);
   --mo-ink: var(--dark-blue, #1f2328);
@@ -16,7 +16,7 @@
   color: var(--mo-ink);
 }
 .mo-app *, .mo-app *::before, .mo-app *::after { box-sizing: inherit; }
-.mo-app .mo-card, .mo-app .mo-q, .mo-app .mo-plan { font-family: inherit; }
+.mo-app .mo-card, .mo-app .mo-q, .mo-app .mo-plan, .mo-app .mo-verdict { font-family: inherit; }
 
 .mo-app__panel { padding: 0 16px; }
 
@@ -25,7 +25,7 @@
   .mo-app { padding-bottom: 120px; }
 }
 
-/* Lead form, saving / failure / saved panels */
+/* Lead form, saving / failure panels */
 .mo-lead { font-size: 16px; line-height: 1.45; }
 .mo-lead__title { margin: 0 0 12px; font-size: 22px; line-height: 1.25; }
 .mo-lead__title:focus { outline: none; }

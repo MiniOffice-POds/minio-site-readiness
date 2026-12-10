@@ -9,14 +9,6 @@ import type {
 // DRAFT for Fred: reworded because Your plan and the card no longer show a price (spec 6.5)
 export const NO_ZIP_TEXT = 'Add your ZIP code to see what delivery looks like where you are.';
 
-// DRAFT for Fred: the photo request on Your plan (spec 6.6). How the files reach sales is open item 3,
-// so until it is answered the section says an advisor will reply with where to send them.
-export const PHOTO_TITLE = 'Got a minute?';
-export const PHOTO_REQUEST = 'Photos or a short video of the way in and the spot help us confirm your plan faster.';
-export const PHOTO_SEND_LABEL = "I'll send some";
-export const PHOTO_SKIP_LABEL = 'Skip';
-export const PHOTO_ADVISOR_LINE = 'A Mini·O advisor will reply with where to send them.';
-
 /** "The Sixteen". MODELS[model].name is the bare name ("Sixteen"). */
 export function modelName(model: ModelId): string {
   return `The ${MODELS[model].name}`;
@@ -41,6 +33,44 @@ export function headline(rec: Recommendation): string {
   const onto = rec.base === 'existing' ? ' onto your existing base' : '';
   return `You can have a ${MODELS[rec.model].name} ${METHOD_PHRASE[rec.method]}${onto}. You'll need ${list}.`;
 }
+
+// ---- The verdict screen (spec 5.4). The only screen besides the opening one that shows a price. ----
+
+// DRAFT for Fred
+/** "Good news: The Sixteen works in your yard.", with the count of things to confirm, or the talk line. */
+export function verdictHeadline(rec: Recommendation): string {
+  if (rec.method === 'talk') return "Your yard needs a closer look. Let's talk it through.";
+  const n = rec.toCheck.length;
+  if (n === 0) return `Good news: ${modelName(rec.model)} works in your yard.`;
+  return `Good news: ${modelName(rec.model)} can work in your yard, with ${n} ${n === 1 ? 'thing' : 'things'} to confirm.`;
+}
+
+// DRAFT for Fred
+const BASE_CHECK: Record<BaseKind, string> = {
+  existing: 'Your existing base works',
+  ground: 'Level ground, no pad needed',
+  gravel: 'Sits on a gravel pad',
+  raised: 'Needs a raised base',
+};
+
+// DRAFT for Fred
+/** The green checks: the fit, how it gets there (left out for talk), the base and the power. 3 or 4 items. */
+export function verdictChecks(rec: Recommendation): string[] {
+  const checks = ['Fits the space you drew'];
+  if (rec.method !== 'talk') {
+    const phrase = METHOD_PHRASE[rec.method];
+    checks.push(phrase.charAt(0).toUpperCase() + phrase.slice(1));
+  }
+  checks.push(BASE_CHECK[rec.base], `${rec.amps}A power`);
+  return checks;
+}
+
+// DRAFT for Fred
+export const VERDICT_CONFIRM_TITLE = 'To confirm';
+// DRAFT for Fred
+export const VERDICT_SAVED_LINE = 'Your plan is in your inbox.';
+// DRAFT for Fred
+export const VERDICT_PLAN_SUMMARY = 'See your step-by-step plan';
 
 export const REP_LIST_TITLE = "We'll check these with you on the call";
 /** Under the rep list in Your plan, when Let's talk is the primary button (spec 6.5). */

@@ -206,6 +206,20 @@ describe('submit handler', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  // 'save' was the "Save my plan" button, removed in v4: it is now an unknown cta like any other.
+  it.each([['save'], ['bogus'], [42]])('rejects the unknown cta %j', async (cta) => {
+    const res = await post({ ...payload(), ctaHistory: [cta] });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: `Invalid submission: Unknown cta: ${String(cta)}` });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects a ctaHistory that is not a list', async () => {
+    const res = await post({ ...payload(), ctaHistory: 'design' });
+    expect(res.status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('rejects a missing email', async () => {
     const p = payload();
     const res = await post({ ...p, contact: { ...p.contact, email: '' } });
@@ -344,10 +358,10 @@ describe('buildFields', () => {
     return buildReadable({ rec: p.recommendation, cost: p.cost, lead: p.lead, location: p.location, answers });
   };
 
-  it('writes the price screen, inside, surface and photo answers into Answers', () => {
+  it('writes the price screen, inside and surface answers into Answers', () => {
     const lines = readableFor({
       budget: 'stretch', when: '1to3', otherQuote: 'yes',
-      inside: ['half', 'kitchenette'], existingBase: 'none', groundFlat: 'flat', surface: 'grass', photos: 'willSend',
+      inside: ['half', 'kitchenette'], existingBase: 'none', groundFlat: 'flat', surface: 'grass',
     }).answers.split('\n');
     const copy = (id: 'budget' | 'when' | 'otherQuote' | 'inside' | 'surface') => questionCopy(id, 'sixteen');
     // when and other quotes are answered on the price screen, so they follow the budget.
@@ -356,13 +370,7 @@ describe('buildFields', () => {
     ]);
     expect(lines).toContain(`${copy('inside').title}: A half bath (toilet and sink), A kitchenette`);
     expect(lines).toContain(`${copy('surface').title}: ${copy('surface').options.find((o) => o.value === 'grass')!.label}`);
-    expect(lines[lines.length - 1]).toBe('Photos or video: will send some');
-  });
-
-  it('writes the photo answer only when the client made one', () => {
-    expect(readableFor({ zip: '98101' }).answers).not.toContain('Photos');
-    expect(readableFor({ zip: '98101', photos: 'skip' }).answers).toContain('Photos or video: skipped');
-    expect(readableFor({ photos: 'skip' }).toCheck).toBe('');
+    expect(lines.join('\n')).not.toContain('Photos');
   });
 
   it('writes a typed access note into Answers only while the question is asked', () => {

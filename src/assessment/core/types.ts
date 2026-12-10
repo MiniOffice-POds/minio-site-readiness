@@ -40,10 +40,8 @@ export interface Answers {
   inside?: InsideItem[];
   panelDistance?: Band;
   panelRoute?: 'soft' | 'hard' | 'both' | 'unsure';
-  /** The photo request on Your plan (spec 6.6). Not a question: never read by the rules or the question flow. */
-  photos?: 'willSend' | 'skip';
 }
-export type QuestionId = Exclude<keyof Answers, 'photos'>;
+export type QuestionId = keyof Answers;
 export type Method = 'tiltTrailer' | 'shedMule' | 'crane' | 'kit' | 'talk';
 export type BaseKind = 'gravel' | 'existing' | 'raised' | 'ground';
 export type ReasonCode = 'truckNo' | 'pathNarrow' | 'pathTurn' | 'overheadLow' | 'pathSteep'
