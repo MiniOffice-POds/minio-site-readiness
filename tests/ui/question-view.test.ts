@@ -292,9 +292,13 @@ describe('budget question', () => {
     expect(pressed('otherQuote')).toEqual(['Not yet']);
   });
 
-  it('shows Continue only once the budget has an answer, and it dispatches minio:next', () => {
+  it('shows Continue with nothing picked (the screen is all optional), and it dispatches minio:next', () => {
+    const empty = budget({});
+    const emptyEvents = listen(empty, 'minio:next');
+    button(empty, 'Continue').click();
+    expect(emptyEvents).toHaveLength(1);
     const none = budget({ when: 'asap', otherQuote: 'yes' });
-    expect(Array.from(none.querySelectorAll('button')).some((b) => b.textContent === 'Continue')).toBe(false);
+    expect(Array.from(none.querySelectorAll('button')).filter((b) => b.textContent === 'Continue')).toHaveLength(1);
     const el = budget({ value: 'unsure' });
     const events = listen(el, 'minio:next');
     button(el, 'Continue').click();

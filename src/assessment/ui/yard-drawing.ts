@@ -12,7 +12,8 @@ const INK = '#535266';
 const LAWN = '#EEF4E8';
 
 // The planner's object kinds (YARD_OBJECT_DEFS in index.html): label, look. Labels are the planner's own.
-const OBJECT_KINDS: Record<string, { label: string; round: boolean; fill: string; stroke: string }> = {
+// A test checks the keys match index.html. Any other kind is an error, never a guessed drawing.
+export const OBJECT_KINDS: Record<string, { label: string; round: boolean; fill: string; stroke: string }> = {
   house: { label: 'House', round: false, fill: '#8D8BA0', stroke: '#5F5D78' },
   tree: { label: 'Tree', round: true, fill: '#5B8B48', stroke: '#3D6030' },
   pool: { label: 'Pool', round: false, fill: '#74BBDB', stroke: '#4E8FAD' },
@@ -23,8 +24,6 @@ const OBJECT_KINDS: Record<string, { label: string; round: boolean; fill: string
   bush: { label: 'Bush', round: true, fill: '#4E7A38', stroke: '#345228' },
   deck: { label: 'Deck', round: false, fill: '#C8A878', stroke: '#A08050' },
 };
-// An object kind the map does not know is still drawn, as a plain grey box with no label.
-const UNKNOWN_KIND = { label: '', round: false, fill: '#DDDCE3', stroke: INK };
 
 /** Feet to SVG units, refusing anything that is not a finite number (a string would end up in the markup). */
 function ft(n: unknown, what: string): number {
@@ -59,8 +58,10 @@ export function yardSvg(snapshot: PlannerSnapshot): string {
     + `fill="${color}" stroke="${halo}" stroke-width="${font / 4}" paint-order="stroke">${text}</text>`;
 
   const objects = snapshot.objects.map((o, i) => {
-    const kind = Object.prototype.hasOwnProperty.call(OBJECT_KINDS, o.type) ? OBJECT_KINDS[o.type]! : UNKNOWN_KIND;
-    const key = kind === UNKNOWN_KIND ? 'other' : o.type;
+    if (!Object.prototype.hasOwnProperty.call(OBJECT_KINDS, o.type)) {
+      throw new Error(`yardSvg: unknown object kind at objects[${i}]: ${JSON.stringify(o.type)}`);
+    }
+    const kind = OBJECT_KINDS[o.type]!;
     const x = ft(o.x, `objects[${i}].x`);
     const y = ft(o.y, `objects[${i}].y`);
     const w = ft(o.w, `objects[${i}].w`);
@@ -69,8 +70,8 @@ export function yardSvg(snapshot: PlannerSnapshot): string {
     const shape = kind.round
       ? `<ellipse cx="${x}" cy="${y}" rx="${w / 2}" ry="${h / 2}" ${paint}/>`
       : `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="4" ${paint}/>`;
-    // key is either a key of OBJECT_KINDS or 'other', so it is one of our own strings.
-    return `<g data-object="${key}">${shape}${kind.label ? label(x, y, kind.label, INK, '#fff') : ''}</g>`;
+    // o.type is a key of OBJECT_KINDS (checked above), so it is one of our own strings.
+    return `<g data-object="${o.type}">${shape}${label(x, y, kind.label, INK, '#fff')}</g>`;
   }).join('');
 
   const model = MODELS[snapshot.model];

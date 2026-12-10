@@ -17,19 +17,19 @@ Built by `handoffAnswers()` (the answers) and `handoffUrl()` (the link) in `src/
 
 | Key | Values | Always sent | Meaning in the Permit Guide |
 |---|---|---|---|
-| `from` | `readiness` | yes | Shows "Step 2 of 2" and "Picking up where you left off" |
+| `from` | `readiness` | yes | Shows the "Picking up where you left off" banner with the pod and ZIP |
 | `rid` | Airtable record id (`rec` plus 14 characters) | yes | Prefills first name and email server-side; goes into the Zoho lead note |
 | `model` | `Twelve`, `Sixteen`, `Station Pod` | yes | Skips "Which pod?" (shown as chosen, changeable). Follows any model switch made in the assessment |
 | `qty` | `1` to `10` | always sent, 1 to 10 | Sets the number of pods and skips the quantity screen |
-| `zip` | ZIP or postal code as typed, trimmed | when known | Skips the ZIP screen |
-| `extras` | comma list of `1/2 bath`, `3/4 bath`, `Kitchenette` (in that order) | when the client ticked any | Pre-ticks those extras; the extras screen still shows |
+| `zip` | a US ZIP as its five digits (a ZIP+4 or a ZIP typed with a space is sent as the five digits); a Canadian postal code as typed, trimmed | when known | Skips the ZIP screen. The Permit Guide only accepts five digits, so a Canadian code is ignored there and the ZIP screen shows |
+| `extras` | comma list of `1/2 bath`, `3/4 bath`, `Kitchenette` (in that order) | when the client ticked any the Permit Guide offers for the pod | Pre-ticks those extras; the extras screen still shows. `3/4 bath` is never sent for the Twelve: the Permit Guide offers it only on pods over 120 sq ft (`app.js`, `prepExtras`) |
 | `clearance` | `yes`, `no` | see below | Skips "Enough room to get it through?" |
 | `turns` | `yes`, `no` | see below | Skips "Any tight 90° turns?" |
 | `power` | `yes`, `no` | when answered yes or no | Skips the power lines question |
 | `distance` | `yes`, `no` | when answered | Skips "More than 150 ft from the street?" |
-| `base` | `existing`, `ground` | only for those two | Pre-answers the Permit Guide base question: an existing base, or level ground. Any other base sends nothing |
+| `base` | `existing`, `ground` | only for an existing base or level ground | Drops the foundation (no base charge) unless a building permit applies, in which case the slab stays |
 
-Assessment inside answers map to `extras`: half bath is `1/2 bath`, bath with shower is `3/4 bath`, kitchenette is `Kitchenette`. "None of these" and "Not sure" send nothing.
+Assessment inside answers map to `extras`: half bath is `1/2 bath`, bath with shower is `3/4 bath` (left out for the Twelve, as above), kitchenette is `Kitchenette`. "None of these" and "Not sure" send nothing. A Twelve with a shower therefore sends no bath, and the verdict range prices it the same way the Permit Guide does.
 
 ### clearance
 

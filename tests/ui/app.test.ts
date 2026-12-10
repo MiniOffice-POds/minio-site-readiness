@@ -78,7 +78,7 @@ function chooseInside(root: HTMLElement, values: string[], model: ModelId = 'six
   button(root, 'Next').click();
 }
 
-/** Picks when and other quotes on the price screen, then Continue. The budget must be answered first. */
+/** Picks when and other quotes on the price screen, then Continue. */
 function aboutYou(root: HTMLElement, when = 'exploring'): void {
   choose(root, 'when', when);
   choose(root, 'otherQuote', 'no');
@@ -174,12 +174,23 @@ describe('createApp', () => {
     expect(qTitle(root)).toBe(questionCopy('budget', 'sixteen').title);
     choose(root, 'otherQuote', 'yes');
     expect(qTitle(root)).toBe(questionCopy('budget', 'sixteen').title);
-    expect(Array.from(root.querySelectorAll('button')).some((b) => b.textContent === 'Continue')).toBe(false);
     choose(root, 'budget', 'yes');
     expect(qTitle(root)).toBe(questionCopy('budget', 'sixteen').title);
     expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers).toEqual({ when: 'asap', otherQuote: 'yes', budget: 'yes' });
     root.dispatchEvent(new CustomEvent('minio:next', { bubbles: true }));
     expect(qTitle(root)).toBe(questionCopy('zip', 'sixteen').title);
+  });
+
+  it('Continue on the price screen with nothing picked goes to the ZIP and leaves the budget unanswered', () => {
+    const { root, app, storage } = setup();
+    app.start(snapshot);
+    button(root, 'Continue').click();
+    expect(qTitle(root)).toBe(questionCopy('zip', 'sixteen').title);
+    const answers = JSON.parse(storage.getItem(STORAGE_KEY)!).answers;
+    expect(answers).toEqual({});
+    expect('budget' in answers).toBe(false);
+    // An unanswered budget is skipped like any other question: no budget check for the rep.
+    expect(text(root.querySelector('.mo-card')!).includes(toCheckText('budget'))).toBe(false);
   });
 
   it('a pick on the price screen keeps focus on the button pressed, not the title', () => {

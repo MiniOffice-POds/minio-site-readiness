@@ -297,12 +297,11 @@ export function renderQuestion(el: HTMLElement, q: QuestionView): void {
     el.replaceChildren(progress, priceCard(q, copy.help), title, controls);
     if (q.value === 'over' && q.model !== 'twelve') el.append(smallerPodOffer(el, q.qty));
     for (const id of PRICE_SCREEN_EXTRAS) el.append(...priceScreenExtra(el, id, q));
-    // Nothing here moves on by itself: once the budget has an answer, Continue does.
-    if (q.value !== undefined) {
-      const row = h('div', 'mo-q__row mo-q__next');
-      row.append(button('Continue', 'mo-q__btn mo-q__btn--primary', () => emit(el, 'minio:next')));
-      el.append(row);
-    }
+    // Nothing here moves on by itself: Continue does. The whole screen is optional (spec 5.1), so
+    // Continue shows with nothing picked and leaves an unpicked budget unanswered.
+    const row = h('div', 'mo-q__row mo-q__next');
+    row.append(button('Continue', 'mo-q__btn mo-q__btn--primary', () => emit(el, 'minio:next')));
+    el.append(row);
   } else if (!drawn) {
     el.replaceChildren(progress, title, controls);
   } else {

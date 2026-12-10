@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { handoffAnswers, handoffUrl, PERMIT_GUIDE_URL } from '../../src/assessment/core/handoff';
-import type { Answers, BaseKind, ModelId } from '../../src/assessment/core/types';
+import { MODEL_INPUTS } from '../../src/assessment/core/verdict-range';
+import type { Answers, BaseKind, InsideItem, ModelId } from '../../src/assessment/core/types';
 
 const RID = 'recABCDEFGHIJKLMN';
 const params = (answers: Answers, model: ModelId = 'sixteen', qty = 1, base: BaseKind = 'gravel'): URLSearchParams =>
@@ -30,6 +31,17 @@ describe('handoffUrl', () => {
     expect(params({ zip: '   ' }).has('zip')).toBe(false);
   });
 
+  it('sends a US ZIP as its five digits, the only form the Permit Guide accepts', () => {
+    expect(params({ zip: '98103-1234' }).get('zip')).toBe('98103');
+    expect(params({ zip: '981 03' }).get('zip')).toBe('98103');
+    expect(params({ zip: ' 98103 - 1234 ' }).get('zip')).toBe('98103');
+    expect(handoffAnswers('sixteen', 1, { zip: '98103-1234' }, 'gravel').zip).toBe('98103');
+  });
+
+  it('leaves a Canadian postal code as typed, trimmed', () => {
+    expect(handoffAnswers('sixteen', 1, { zip: ' V6B 1A1 ' }, 'gravel').zip).toBe('V6B 1A1');
+  });
+
   describe('extras', () => {
     it('maps half, shower and kitchenette', () => {
       expect(params({ inside: ['half'] }).get('extras')).toBe('1/2 bath');
@@ -37,6 +49,32 @@ describe('handoffUrl', () => {
       expect(params({ inside: ['kitchenette'] }).get('extras')).toBe('Kitchenette');
       expect(params({ inside: ['kitchenette', 'shower'] }).get('extras')).toBe('3/4 bath,Kitchenette');
       expect(params({ inside: ['half', 'kitchenette'] }).get('extras')).toBe('1/2 bath,Kitchenette');
+    });
+    it('never sends 3/4 bath for the Twelve, which the Permit Guide does not offer it on', () => {
+      expect(params({ inside: ['shower'] }, 'twelve').has('extras')).toBe(false);
+      expect(params({ inside: ['shower', 'kitchenette'] }, 'twelve').get('extras')).toBe('Kitchenette');
+      expect(params({ inside: ['half'] }, 'twelve').get('extras')).toBe('1/2 bath');
+      expect(params({ inside: ['half', 'kitchenette'] }, 'twelve').get('extras')).toBe('1/2 bath,Kitchenette');
+      expect(params({ inside: ['shower'] }, 'station').get('extras')).toBe('3/4 bath');
+    });
+    it('only sends extras the Permit Guide shows and ticks, for every model and inside answer', () => {
+      // The Permit Guide's rule, mirrored from minio-quoting-tool app.js (branch readiness-v4-handoff):
+      // prepExtras (lines 337-343) hides "3/4 bath" unless the pod is over 120 sq ft, and the prefill
+      // (lines 456-462) skips a hidden box. "1/2 bath" and "Kitchenette" always show. The two baths
+      // are one group (lines 344-347): ticking one clears the other, so both can never stay ticked.
+      const guideShows = (model: ModelId, extra: string): boolean =>
+        extra === '3/4 bath' ? MODEL_INPUTS[model].sqft > 120 : extra === '1/2 bath' || extra === 'Kitchenette';
+      const baths: InsideItem[][] = [[], ['half'], ['shower']];
+      const insides: InsideItem[][] = [['none'], ['unsure'], []];
+      for (const bath of baths) for (const kit of [[], ['kitchenette']] as InsideItem[][]) insides.push([...bath, ...kit]);
+      for (const model of ['twelve', 'sixteen', 'station'] as ModelId[]) {
+        for (const inside of insides) {
+          const sent = handoffAnswers(model, 1, { inside }, 'gravel').extras;
+          const name = `${model} ${inside.join('+') || '(empty)'}`;
+          for (const extra of sent) expect(guideShows(model, extra), `${name}: ${extra}`).toBe(true);
+          expect(sent.filter((e) => e.includes('bath')).length, name).toBeLessThanOrEqual(1);
+        }
+      }
     });
     it('is left out for none, unsure or nothing answered', () => {
       expect(params({ inside: ['none'] }).has('extras')).toBe(false);

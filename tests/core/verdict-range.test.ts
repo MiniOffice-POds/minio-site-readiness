@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { verdictRange } from '../../src/assessment/core/verdict-range';
 import type { VerdictRange } from '../../src/assessment/core/verdict-range';
+import { handoffAnswers } from '../../src/assessment/core/handoff';
 import type { HandoffAnswers } from '../../src/assessment/core/handoff';
 import type { ModelId } from '../../src/assessment/core/types';
 
@@ -11,28 +12,40 @@ const A: HandoffAnswers = {
 
 describe('verdictRange', () => {
   it('prices a DIY-qualifying Sixteen from DIY U1 to permitted R1', () => {
-    expect(verdictRange(A)).toEqual({ kind: 'range', low: 44000, high: 52000, zipKnown: true });
+    expect(verdictRange(A)).toEqual({ kind: 'range', low: 43000, high: 52000, zipKnown: true });
   });
 
   it('prices both ends from the permitted branch when a half bath rules out DIY', () => {
-    expect(verdictRange({ ...A, extras: ['1/2 bath'] })).toEqual({ kind: 'range', low: 84000, high: 84000, zipKnown: true });
+    expect(verdictRange({ ...A, extras: ['1/2 bath'] })).toEqual({ kind: 'range', low: 83000, high: 84000, zipKnown: true });
+  });
+
+  it('prices a Twelve with a shower the same as a Twelve with no bath, as the Permit Guide does', () => {
+    const withShower = handoffAnswers('twelve', 1, { zip: '98103', inside: ['shower'] }, 'gravel');
+    const noBath = handoffAnswers('twelve', 1, { zip: '98103', inside: ['none'] }, 'gravel');
+    expect(verdictRange(withShower)).toEqual(verdictRange(noBath));
   });
 
   it('uses the qty 1 permit amount once for the low and per pod for the high when qty is above 1', () => {
-    expect(verdictRange({ ...A, qty: 2 })).toEqual({ kind: 'range', low: 84000, high: 100000, zipKnown: true });
+    expect(verdictRange({ ...A, qty: 2 })).toEqual({ kind: 'range', low: 83000, high: 100000, zipKnown: true });
   });
 
   it('drops the gravel pad on level ground', () => {
-    expect(verdictRange({ ...A, base: 'ground' })).toEqual({ kind: 'range', low: 39000, high: 47000, zipKnown: true });
+    expect(verdictRange({ ...A, base: 'ground' })).toEqual({ kind: 'range', low: 38000, high: 47000, zipKnown: true });
   });
 
   it('keeps the slab on an existing base when a building permit applies', () => {
     expect(verdictRange({ ...A, extras: ['1/2 bath'], base: 'existing' }))
-      .toEqual({ kind: 'range', low: 84000, high: 84000, zipKnown: true });
+      .toEqual({ kind: 'range', low: 83000, high: 84000, zipKnown: true });
   });
 
   it('takes both answers for an unknown yes/no field', () => {
-    expect(verdictRange({ ...A, turns: null })).toEqual({ kind: 'range', low: 44000, high: 69000, zipKnown: true });
+    expect(verdictRange({ ...A, turns: null })).toEqual({ kind: 'range', low: 43000, high: 70000, zipKnown: true });
+  });
+
+  it('rounds the low down and the high up to the $1,000, so the quote is never outside the range', () => {
+    // Unrounded, this Sixteen is $43,845 to $51,845 (and $83,723 with a half bath).
+    expect(verdictRange(A)).toMatchObject({ low: 43000, high: 52000 });
+    expect(verdictRange({ ...A, extras: ['1/2 bath'] })).toMatchObject({ low: 83000, high: 84000 });
   });
 
   it('is unpriced when the engine cannot price shipping to the ZIP', () => {

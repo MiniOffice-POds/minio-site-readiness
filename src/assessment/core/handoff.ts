@@ -2,6 +2,8 @@
 // non-personal answers only: never a name, email or phone. A value the client gave as "not sure", or
 // a question that was never asked, is left out so the Permit Guide asks it itself.
 // The field names and values are written down in docs/handoff-fields.md.
+import { MODELS } from './data';
+import { lookupLocation } from './location';
 import { visibleQuestions } from './questions';
 import type { Answers, BaseKind, InsideItem, ModelId, QuestionId } from './types';
 
@@ -13,6 +15,10 @@ const EXTRA_NAME: Partial<Record<InsideItem, string>> = {
   half: '1/2 bath', shower: '3/4 bath', kitchenette: 'Kitchenette',
 };
 const EXTRA_ORDER: InsideItem[] = ['half', 'shower', 'kitchenette'];
+
+// The Permit Guide offers the 3/4 bath only on a pod over 120 sq ft (its app.js, prepExtras), and its
+// prefill skips a box it hides. So the link never sends it for a smaller pod (the Twelve, 12 x 8 ft).
+const offersThreeQuarterBath = (model: ModelId): boolean => MODELS[model].w * MODELS[model].d > 120;
 
 export type YesNo = 'yes' | 'no';
 
@@ -42,6 +48,15 @@ function turns(a: Answers, asked: (id: QuestionId) => boolean): YesNo | null {
   return null;
 }
 
+// The Permit Guide takes a ZIP only as five digits. A US ZIP goes as its normalized five digits (no +4,
+// no spaces). Anything else (a Canadian postal code) goes as typed, trimmed.
+function handoffZip(raw: string | undefined): string | null {
+  const typed = raw?.trim();
+  if (!typed) return null;
+  const location = lookupLocation(typed);
+  return location?.country === 'US' ? location.input.slice(0, 5) : typed;
+}
+
 export function handoffAnswers(model: ModelId, qty: number, answers: Answers, base: BaseKind): HandoffAnswers {
   const visible = new Set(visibleQuestions(answers));
   const asked = (id: QuestionId): boolean => visible.has(id);
@@ -57,9 +72,10 @@ export function handoffAnswers(model: ModelId, qty: number, answers: Answers, ba
   }
   return {
     model, qty,
-    zip: answers.zip?.trim() || null,
+    zip: handoffZip(answers.zip),
     extras: EXTRA_ORDER
       .filter((item) => answers.inside?.includes(item))
+      .filter((item) => item !== 'shower' || offersThreeQuarterBath(model))
       .map((item) => EXTRA_NAME[item] as string),
     clearance: clearance(answers, asked),
     turns: turns(answers, asked),

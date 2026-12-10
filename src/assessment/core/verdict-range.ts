@@ -97,12 +97,14 @@ function rangeForZip(h: HandoffAnswers, zip: string): Span | null {
   return { low, high };
 }
 
-const round = (n: number): number => Math.round(n / 1000) * 1000;
+// The low goes down and the high goes up to the $1,000, so the Permit Guide's quote is never outside the range.
+const roundDown = (n: number): number => Math.floor(n / 1000) * 1000;
+const roundUp = (n: number): number => Math.ceil(n / 1000) * 1000;
 
 export function verdictRange(h: HandoffAnswers): VerdictRange {
   if (h.zip !== null) {
     const r = rangeForZip(h, h.zip);
-    return r === null ? { kind: 'unpriced' } : { kind: 'range', low: round(r.low), high: round(r.high), zipKnown: true };
+    return r === null ? { kind: 'unpriced' } : { kind: 'range', low: roundDown(r.low), high: roundUp(r.high), zipKnown: true };
   }
   const zips = NATIONWIDE_ZIPS[h.model];
   if (zips.length === 0) throw new Error(`verdictRange: NATIONWIDE_ZIPS has no ZIPs for ${h.model}`);
@@ -114,5 +116,5 @@ export function verdictRange(h: HandoffAnswers): VerdictRange {
     low = Math.min(low, r.low);
     high = Math.max(high, r.high);
   }
-  return { kind: 'range', low: round(low), high: round(high), zipKnown: false };
+  return { kind: 'range', low: roundDown(low), high: roundUp(high), zipKnown: false };
 }

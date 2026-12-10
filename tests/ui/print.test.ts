@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildReadable, renderPrintSummary, type PrintView } from '../../src/assessment/ui/print';
 import { noteText } from '../../src/assessment/ui/copy';
+import { questionCopy } from '../../src/assessment/ui/questions-copy';
 import { recommend } from '../../src/assessment/core/rules';
 import { leadTime, priceRecommendation } from '../../src/assessment/core/pricing';
 import { lookupLocation } from '../../src/assessment/core/location';
@@ -55,6 +56,13 @@ describe('buildReadable', () => {
     for (const [name, answers] of Object.entries(FIXTURES)) {
       expect(buildReadable(view(answers, '98101')).toCheck, name).not.toMatch(/\$\d/);
     }
+  });
+
+  it('an unanswered budget (Continue with nothing picked) gives no budget line and no budget check', () => {
+    const readable = buildReadable(view({ when: 'asap' }, '98101'));
+    expect(readable.answers).not.toContain(questionCopy('budget', 'sixteen').title);
+    expect(readable.answers).toContain(questionCopy('when', 'sixteen').title);
+    expect(recommend(snapshot, { when: 'asap' }).toCheck).not.toContain('budget');
   });
 
   it('has no photo line: the photo section is gone (photos go through the Permit Guide)', () => {

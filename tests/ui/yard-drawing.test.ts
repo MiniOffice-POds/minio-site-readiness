@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
-import { yardSvg } from '../../src/assessment/ui/yard-drawing';
-import type { PlannerSnapshot } from '../../src/assessment/core/types';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { OBJECT_KINDS, yardSvg } from '../../src/assessment/ui/yard-drawing';
+import type { PlannerSnapshot, YardObject } from '../../src/assessment/core/types';
 
 const snapshot: PlannerSnapshot = {
   model: 'sixteen', rotation: 0, yardW: 40, yardD: 30, lot: { shape: 'rect' }, podX: 20, podY: 15, podUse: 'office', qty: 1,
@@ -40,15 +42,34 @@ describe('yardSvg', () => {
     expect(at(0)).not.toContain('rotate(90');
   });
 
-  it('never puts the object type string into the markup: labels come from a fixed map', () => {
+  it('refuses an object kind it does not know, so nothing is drawn as an unlabelled box', () => {
     const weird = '<script>alert(1)</script>"&';
-    const out = yardSvg({ ...snapshot, objects: [{ type: weird, x: 10, y: 10, w: 4, h: 4 }] });
+    expect(() => yardSvg({ ...snapshot, objects: [{ type: weird, x: 10, y: 10, w: 4, h: 4 }] })).toThrow(/unknown object kind/);
+    expect(() => yardSvg({ ...snapshot, objects: [{ type: 'trampoline', x: 10, y: 10, w: 4, h: 4 }] })).toThrow(/trampoline/);
+    // A key inherited from Object.prototype is not a kind either.
+    expect(() => yardSvg({ ...snapshot, objects: [{ type: 'toString', x: 10, y: 10, w: 4, h: 4 }] })).toThrow(/unknown object kind/);
+  });
+
+  it('never puts text from the snapshot into the markup: labels come from a fixed map', () => {
+    const weird = '<script>alert(1)</script>"&';
+    const tree = { type: 'tree', label: weird, name: weird, x: 10, y: 10, w: 4, h: 4 } as YardObject;
+    const out = yardSvg({ ...snapshot, objects: [tree] });
     expect(out).not.toContain(weird);
     expect(out).not.toContain('script');
     expect(out).not.toContain('alert');
     const svg = parse(out);
     expect(svg.querySelectorAll('[data-object]')).toHaveLength(1);
-    expect(svg.querySelector('[data-object]')!.textContent).toBe('');
+    expect(svg.querySelector('[data-object="tree"]')!.textContent).toBe('Tree');
+  });
+
+  it('knows exactly the planner\'s object kinds (YARD_OBJECT_DEFS in index.html)', () => {
+    const html = readFileSync(resolve(__dirname, '../../index.html'), 'utf8');
+    const start = html.indexOf('const YARD_OBJECT_DEFS = {');
+    expect(start).toBeGreaterThan(-1);
+    const block = html.slice(start, html.indexOf('\n};', start));
+    const keys = Array.from(block.matchAll(/^\s*([A-Za-z_$][\w$]*)\s*:\s*\{/gm), (m) => m[1]);
+    expect(keys.length).toBeGreaterThan(0);
+    expect([...keys].sort()).toEqual(Object.keys(OBJECT_KINDS).sort());
   });
 
   it('refuses a coordinate that is not a finite number', () => {
