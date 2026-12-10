@@ -1,7 +1,6 @@
 // Client-facing copy for the recommendation card (spec 5.2, 5.3, 6). Plain English: clients
 // have no construction knowledge. Fred reviews every string here.
 import { KIT_ACCESS_FT, MODELS } from '../core/data';
-import { PRICE_RANGES } from '../core/price-range';
 import type {
   BaseKind, LeadTime, Location, Method, ModelId, NoteCode, ReasonCode, Recommendation,
   SideItem, ToCheckCode,
@@ -110,10 +109,8 @@ export function toCheckText(code: ToCheckCode): string {
     case 'existingBase': return 'What base is already where the pod will go';
     case 'groundFlat': return 'Whether the ground at the spot is flat enough';
     case 'surface': return 'What the flat ground at the spot is (grass, dirt or something else)';
-    case 'whoUses': return 'Who will use the pod most';
     case 'when': return 'When the client wants the pod in place';
     case 'otherQuote': return 'Has another quote';
-    case 'mustGetRight': return 'The one thing to get right';
     case 'accessNotes': return 'Notes on the way in';
     case 'timing': return 'Timing: client wants it as soon as possible';
     case 'inside': return 'What the pod will have inside (not sure yet)';
@@ -149,10 +146,36 @@ export function formatMoney(n: number): string {
   return `$${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
 }
 
-/** "Most Sixteen projects land between $44,000 and $58,000, delivered and hooked up." (spec 5.1) */
-export function rangeLine(model: ModelId): string {
-  const { low, high } = PRICE_RANGES[model];
-  return `Most ${MODELS[model].name} projects land between ${formatMoney(low)} and ${formatMoney(high)}, delivered and hooked up.`;
+/** The prebuilt pod price, the pod line of the vendored Permit Guide engine (a test checks they match). */
+export const STARTS_AT: Record<ModelId, number> = { twelve: 28450, sixteen: 33900, station: 61500 };
+
+/**
+ * The average project price, delivered and set up. Source: Fred's ClickUp order data, 2026-12-10,
+ * rounded to the nearest $1k: Twelve 8 orders, Sixteen 31 orders, Station 7 orders.
+ */
+export const AVERAGE: Record<ModelId, number> = { twelve: 36000, sixteen: 49000, station: 83000 };
+
+function checkQty(qty: number): void {
+  if (!Number.isInteger(qty) || qty < 1) throw new Error(`Pod count must be a whole number from 1: ${qty}`);
+}
+
+// DRAFT for Fred: the opening price screen (spec 5.1). The plural adds an "s" to the model name ("2 Stations").
+/** "The Sixteen starts at $33,900." or "2 Sixteens start at $67,800." */
+export function startsAtLine(model: ModelId, qty: number): string {
+  checkQty(qty);
+  const name = MODELS[model].name;
+  return qty === 1
+    ? `The ${name} starts at ${formatMoney(STARTS_AT[model])}.`
+    : `${qty} ${name}s start at ${formatMoney(STARTS_AT[model] * qty)}.`;
+}
+
+// DRAFT for Fred: the opening price screen (spec 5.1).
+/** "Most Sixteen projects average around $49,000, delivered and set up." or, for several pods, the average times the count. */
+export function averageLine(model: ModelId, qty: number): string {
+  checkQty(qty);
+  return qty === 1
+    ? `Most ${MODELS[model].name} projects average around ${formatMoney(AVERAGE[model])}, delivered and set up.`
+    : `For ${qty} pods, that is around ${formatMoney(AVERAGE[model] * qty)}, delivered and set up.`;
 }
 
 /** "$X – $Y", one figure when low = high, "+" suffix for "and up". For the rep and Airtable only. */

@@ -344,15 +344,16 @@ describe('buildFields', () => {
     return buildReadable({ rec: p.recommendation, cost: p.cost, lead: p.lead, location: p.location, answers });
   };
 
-  it('writes the budget, About you, inside, surface and photo answers into Answers', () => {
+  it('writes the price screen, inside, surface and photo answers into Answers', () => {
     const lines = readableFor({
-      budget: 'stretch', whoUses: 'family', when: '1to3', otherQuote: 'yes', mustGetRight: 'The door',
+      budget: 'stretch', when: '1to3', otherQuote: 'yes',
       inside: ['half', 'kitchenette'], existingBase: 'none', groundFlat: 'flat', surface: 'grass', photos: 'willSend',
     }).answers.split('\n');
-    const copy = (id: 'budget' | 'whoUses' | 'mustGetRight' | 'inside' | 'surface') => questionCopy(id, 'sixteen');
-    expect(lines).toContain(`${copy('budget').title}: It's a stretch`);
-    expect(lines).toContain(`${copy('whoUses').title}: Family or guests`);
-    expect(lines).toContain(`${copy('mustGetRight').title}: The door`);
+    const copy = (id: 'budget' | 'when' | 'otherQuote' | 'inside' | 'surface') => questionCopy(id, 'sixteen');
+    // when and other quotes are answered on the price screen, so they follow the budget.
+    expect(lines.slice(0, 3)).toEqual([
+      `${copy('budget').title}: It's a stretch`, `${copy('when').title}: In 1 to 3 months`, `${copy('otherQuote').title}: Yes`,
+    ]);
     expect(lines).toContain(`${copy('inside').title}: A half bath (toilet and sink), A kitchenette`);
     expect(lines).toContain(`${copy('surface').title}: ${copy('surface').options.find((o) => o.value === 'grass')!.label}`);
     expect(lines[lines.length - 1]).toBe('Photos or video: will send some');
@@ -371,15 +372,13 @@ describe('buildFields', () => {
   });
 
   it('trims free text and collapses whitespace runs in the readable answers', () => {
-    const r = readableFor({ truckAccess: 'no', mustGetRight: '  The   door\n\n and  paint ', accessNotes: ' Gate\t is\n narrow  ' });
-    expect(r.answers).toContain(`${questionCopy('mustGetRight', 'sixteen').title}: The door and paint`);
+    const r = readableFor({ truckAccess: 'no', accessNotes: ' Gate\t is\n narrow  ' });
     expect(r.answers).toContain(`${questionCopy('accessNotes', 'sixteen').title}: Gate is narrow`);
     expect(r.toCheck).toContain('Access note: "Gate is narrow"');
-    expect(r.toCheck).toContain('One thing to get right: "The door and paint"');
   });
 
   it('gives whitespace-only free text no entry', () => {
-    const r = readableFor({ mustGetRight: '   \n ', accessNotes: '  \t ' });
+    const r = readableFor({ accessNotes: '  \t ' });
     expect(r.answers).toBe('');
     expect(r.toCheck).toBe('');
   });

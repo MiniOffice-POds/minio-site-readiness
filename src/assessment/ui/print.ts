@@ -3,8 +3,8 @@
 // price (spec 6.5), but buildReadable still returns the cost notes: they are for the rep in Airtable
 // and are never shown to the client. Built with createElement and textContent only.
 import type { SubmissionPayload } from '../../server/airtable-fields';
-import { visibleQuestions } from '../core/questions';
-import type { Answers, CostLine, CostSummary, LeadTime, Location, Recommendation } from '../core/types';
+import { PRICE_SCREEN_EXTRAS, visibleQuestions } from '../core/questions';
+import type { Answers, CostLine, CostSummary, LeadTime, Location, QuestionId, Recommendation } from '../core/types';
 import {
   REP_LIST_TITLE, coverageText, headline, leadTimeText, noteText, pillText, rangeText, sideItemText, toCheckText,
 } from './copy';
@@ -44,7 +44,9 @@ const PHOTO_ANSWER_TEXT: Record<NonNullable<Answers['photos']>, string> = {
 /** One "Question title: answer label" line for each answered question that is on screen. */
 function answerLines(answers: Answers, rec: Recommendation): string[] {
   const lines: string[] = [];
-  for (const id of visibleQuestions(answers)) {
+  // when and otherQuote are on the budget's screen, so they follow it.
+  const ids = visibleQuestions(answers).flatMap((id): QuestionId[] => (id === 'budget' ? [id, ...PRICE_SCREEN_EXTRAS] : [id]));
+  for (const id of ids) {
     const value = answers[id];
     if (value === undefined) continue;
     const copy = questionCopy(id, rec.model);
@@ -62,11 +64,9 @@ function answerLines(answers: Answers, rec: Recommendation): string[] {
   return lines;
 }
 
-/** The rep list: the checks, then the client's own words when they typed some (spec 5.2). */
+/** The rep list: the checks, then the client's access note when they typed one (spec 5.2). */
 function repLines(answers: Answers, rec: Recommendation): string[] {
   const lines = rec.toCheck.map(toCheckText);
-  const typed = tidy(answers.mustGetRight);
-  if (typed) lines.push(`One thing to get right: "${typed}"`);
   const access = tidy(answers.accessNotes);
   // Only while the question is still asked: a stale note must not survive a change to truckAccess 'yes'.
   if (access && visibleQuestions(answers).includes('accessNotes')) lines.push(`Access note: "${access}"`);

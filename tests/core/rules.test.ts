@@ -272,7 +272,7 @@ describe('minClearance with an L-shaped lot', () => {
   });
 });
 
-describe('About you answers', () => {
+describe('when and other quotes', () => {
   it('"as soon as possible" adds the timing check and the timing note', () => {
     const r = recommend(snapshot, { when: 'asap' });
     expect(r.toCheck).toEqual(['timing']);
@@ -289,24 +289,16 @@ describe('About you answers', () => {
     expect(recommend(snapshot, { otherQuote: 'yes' }).toCheck).toEqual(['otherQuote']);
     expect(recommend(snapshot, { otherQuote: 'no' }).toCheck).toEqual([]);
   });
-  it('"not sure yet" on who will use it adds nothing to check', () => {
-    expect(recommend(snapshot, { whoUses: 'unsure' }).toCheck).toEqual([]);
-  });
-  it('a typed "unsure" in the free text does not add a check', () => {
-    for (const mustGetRight of ['unsure', '']) {
-      expect(recommend(snapshot, { mustGetRight }).toCheck, mustGetRight).toEqual([]);
-    }
-  });
   it('access notes, typed or skipped, never add a check', () => {
     for (const accessNotes of ['', '   ', 'unsure', 'Gate code 1234']) {
       expect(recommend(snapshot, { truckAccess: 'no', accessNotes }).toCheck, accessNotes).toEqual([]);
     }
     expect(recommend(snapshot, { truckAccess: 'no' }).toCheck).toEqual([]);
   });
-  it('the free text never changes the method or the base', () => {
+  it('the access notes never change the method or the base', () => {
     const plain = recommend(snapshot, { truckAccess: 'no', pathWidth: 'narrow', existingBase: 'slab' });
     const typed = recommend(snapshot, {
-      truckAccess: 'no', pathWidth: 'narrow', existingBase: 'slab', mustGetRight: 'a crane, a raised base, no gravel',
+      truckAccess: 'no', pathWidth: 'narrow', existingBase: 'slab', accessNotes: 'a crane, a raised base, no gravel',
     });
     expect(typed.method).toBe(plain.method);
     expect(typed.base).toBe(plain.base);

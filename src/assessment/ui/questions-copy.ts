@@ -72,36 +72,23 @@ export function questionCopy(id: QuestionId, model: ModelId): QuestionCopy {
   switch (id) {
     case 'budget':
       return {
-        title: 'Does this fit your budget?',
+        title: 'Still interested?', // DRAFT for Fred
         options: [
           { value: 'yes', label: 'Yes' },
           { value: 'stretch', label: "It's a stretch" },
           { value: 'over', label: "It's more than I planned" },
           { value: 'unsure', label: 'Not sure yet' },
         ],
-        // Shown under the range on the price screen. There is nothing to measure, so no steps.
-        help: 'That covers the pod, delivery, a base and a power hookup. Some yards and setups cost more. Your exact price comes in your quote.',
+        // DRAFT for Fred: shown under the two price lines on the price screen. There is nothing to measure, so no steps.
+        help: 'Some yards and setups cost more. Your exact price comes in your quote.',
         steps: [],
       };
 
-    // The About you questions are about the client, not the spot: no how-to-measure help, so no steps.
-    case 'whoUses':
-      return {
-        title: 'Who will use it most?',
-        options: [
-          { value: 'me', label: 'Just me' },
-          { value: 'partner', label: 'Me and a partner' },
-          { value: 'clients', label: 'Clients or visitors' },
-          { value: 'family', label: 'Family or guests' },
-          { value: 'unsure', label: 'Not sure yet' },
-        ],
-        help: '',
-        steps: [],
-      };
-
+    // when and otherQuote sit on the price screen under the budget, about the client, not the spot:
+    // no how-to-measure help, so no steps.
     case 'when':
       return {
-        title: 'When would you like it in place?',
+        title: 'When do you want it?', // DRAFT for Fred
         options: [
           { value: 'asap', label: 'As soon as possible' },
           { value: '1to3', label: 'In 1 to 3 months' },
@@ -115,20 +102,11 @@ export function questionCopy(id: QuestionId, model: ModelId): QuestionCopy {
 
     case 'otherQuote':
       return {
-        title: 'Have you gotten a quote from another company?',
+        title: 'Have you gotten other quotes?', // DRAFT for Fred
         options: [
           { value: 'yes', label: 'Yes' },
           { value: 'no', label: 'Not yet' },
         ],
-        help: '',
-        steps: [],
-      };
-
-    case 'mustGetRight':
-      return {
-        kind: 'text',
-        title: "What's the one thing we must get right?",
-        options: [],
         help: '',
         steps: [],
       };

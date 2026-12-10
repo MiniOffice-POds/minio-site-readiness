@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createApp } from '../../src/assessment/ui/app';
 import { questionCopy } from '../../src/assessment/ui/questions-copy';
-import { headline, rangeLine, toCheckText } from '../../src/assessment/ui/copy';
+import { averageLine, headline, startsAtLine, toCheckText } from '../../src/assessment/ui/copy';
 import { recommend, minClearance } from '../../src/assessment/core/rules';
 import type { Answers, ModelId, PlannerSnapshot, QuestionId } from '../../src/assessment/core/types';
 
@@ -58,7 +58,10 @@ const planButton = (root: HTMLElement, label: string) => button(root.querySelect
 function choose(root: HTMLElement, id: QuestionId, value: string, model: ModelId = 'sixteen'): void {
   const label = questionCopy(id, model).options.find((o) => o.value === value)?.label;
   if (!label) throw new Error(`no option ${value} for ${id}`);
-  button(root, label).click();
+  // The price screen has three groups and two "Yes" buttons, so each choice is looked up in its own group.
+  const group = root.querySelector<HTMLElement>(`[data-question="${id}"]`);
+  if (!group) throw new Error(`no options for ${id} on screen`);
+  button(group, label).click();
 }
 
 /** Ticks these options on the "What will the pod have inside?" question and presses Next. */
@@ -73,15 +76,14 @@ function chooseInside(root: HTMLElement, values: string[], model: ModelId = 'six
   button(root, 'Next').click();
 }
 
-/** Answers the four About you questions, the last one by skipping it. */
+/** Picks when and other quotes on the price screen, then Continue. The budget must be answered first. */
 function aboutYou(root: HTMLElement, when = 'exploring'): void {
-  choose(root, 'whoUses', 'me');
   choose(root, 'when', when);
   choose(root, 'otherQuote', 'no');
-  button(root, 'Skip').click();
+  button(root, 'Continue').click();
 }
 
-/** Answers the budget and About you questions, skips the ZIP and answers the bathroom question, so the next question is the truck one. */
+/** Answers the price screen, skips the ZIP and answers the bathroom question, so the next question is the truck one. */
 function toTruck(root: HTMLElement): void {
   choose(root, 'budget', 'yes');
   aboutYou(root);
@@ -126,8 +128,9 @@ describe('createApp', () => {
     const { root, app } = setup();
     app.start(snapshot);
     expect(text(root.querySelector('.mo-card')!)).toContain(headline(recommend(snapshot, {})));
-    expect(text(root.querySelector('.mo-q')!)).toContain('Does this fit your budget?');
-    expect(text(root)).toContain('Question 1 of');
+    expect(text(root.querySelector('.mo-q')!)).toContain('Still interested?');
+    expect(text(root.querySelector('.mo-q')!)).toContain(startsAtLine('sixteen', 1));
+    expect(text(root)).not.toMatch(/Question \d/);
   });
 
   it('"more than I planned" on a Sixteen stays to show the Twelve, and Switch moves on to a Twelve card', () => {
@@ -135,27 +138,67 @@ describe('createApp', () => {
     app.start(snapshot);
     choose(root, 'budget', 'over');
     expect(qTitle(root)).toBe(questionCopy('budget', 'sixteen').title);
-    expect(text(root)).toContain(rangeLine('twelve'));
+    expect(text(root)).toContain(startsAtLine('twelve', 1));
+    expect(text(root)).toContain(averageLine('twelve', 1));
     button(root.querySelector<HTMLElement>('.mo-q')!, 'Switch to the Twelve').click();
     expect(text(root.querySelector('.mo-card')!)).toContain('The Twelve');
-    expect(text(root.querySelector('.mo-q')!)).toContain(rangeLine('twelve'));
+    expect(text(root.querySelector('.mo-q')!)).toContain(startsAtLine('twelve', 1));
     expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers.budget).toBe('over');
-    button(root, 'Next').click();
-    expect(qTitle(root)).toBe(questionCopy('whoUses', 'twelve').title);
+    button(root, 'Continue').click();
+    expect(qTitle(root)).toBe(questionCopy('zip', 'twelve').title);
   });
 
-  it('every other budget answer moves straight on, and only stretch and over reach the rep list', () => {
-    for (const [value, listed] of [['yes', false], ['stretch', true], ['unsure', false]] as const) {
+  it('the Switch to the Twelve offer uses the Twelve figures times the pod count', () => {
+    const { root, app } = setup();
+    app.start({ ...snapshot, qty: 2 });
+    expect(text(root.querySelector('.mo-q')!)).toContain('2 Sixteens start at $67,800.');
+    choose(root, 'budget', 'over');
+    const offer = text(root.querySelector('.mo-q__range--offer')!);
+    expect(offer).toContain('2 Twelves start at $56,900.');
+    expect(offer).toContain('For 2 pods, that is around $72,000, delivered and set up.');
+  });
+
+  it('answering budget, when or other quotes stays on the price screen; Continue goes to the ZIP', () => {
+    for (const [value, listed] of [['yes', false], ['stretch', true], ['over', true], ['unsure', false]] as const) {
       const { root, app } = setup();
-      app.start(snapshot);
-      choose(root, 'budget', value);
-      expect(qTitle(root), value).toBe(questionCopy('whoUses', 'sixteen').title);
+      app.start({ ...snapshot, model: 'twelve' });
+      choose(root, 'budget', value, 'twelve');
+      expect(qTitle(root), value).toBe(questionCopy('budget', 'twelve').title);
       expect(text(root.querySelector('.mo-card')!).includes(toCheckText('budget')), value).toBe(listed);
     }
+    const { root, app, storage } = setup();
+    app.start(snapshot);
+    choose(root, 'when', 'asap');
+    expect(qTitle(root)).toBe(questionCopy('budget', 'sixteen').title);
+    choose(root, 'otherQuote', 'yes');
+    expect(qTitle(root)).toBe(questionCopy('budget', 'sixteen').title);
+    expect(Array.from(root.querySelectorAll('button')).some((b) => b.textContent === 'Continue')).toBe(false);
+    choose(root, 'budget', 'yes');
+    expect(qTitle(root)).toBe(questionCopy('budget', 'sixteen').title);
+    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers).toEqual({ when: 'asap', otherQuote: 'yes', budget: 'yes' });
+    root.dispatchEvent(new CustomEvent('minio:next', { bubbles: true }));
+    expect(qTitle(root)).toBe(questionCopy('zip', 'sixteen').title);
+  });
+
+  it('a pick on the price screen keeps focus on the button pressed, not the title', () => {
     const { root, app } = setup();
-    app.start({ ...snapshot, model: 'twelve' });
-    choose(root, 'budget', 'over', 'twelve');
-    expect(qTitle(root)).toBe(questionCopy('whoUses', 'twelve').title);
+    app.start(snapshot);
+    choose(root, 'otherQuote', 'no');
+    expect(document.activeElement).toBe(root.querySelector('[data-question="otherQuote"] [aria-pressed="true"]'));
+    choose(root, 'budget', 'stretch');
+    expect(document.activeElement).toBe(root.querySelector('[data-question="budget"] [aria-pressed="true"]'));
+  });
+
+  it('the when and quote picks survive a switch to the Twelve', () => {
+    const { root, app, storage } = setup();
+    app.start(snapshot);
+    choose(root, 'when', '1to3');
+    choose(root, 'otherQuote', 'no');
+    choose(root, 'budget', 'over');
+    button(root.querySelector<HTMLElement>('.mo-q')!, 'Switch to the Twelve').click();
+    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers).toEqual({ when: '1to3', otherQuote: 'no', budget: 'over' });
+    expect(root.querySelector('[data-question="when"] [aria-pressed="true"]')!.textContent).toBe('In 1 to 3 months');
+    expect(root.querySelector('[data-question="otherQuote"] [aria-pressed="true"]')!.textContent).toBe('Not yet');
   });
 
   it('moves focus to the new question title', () => {
@@ -168,13 +211,12 @@ describe('createApp', () => {
     const { root, app } = setup();
     app.start(snapshot);
     choose(root, 'budget', 'yes');
-    expect(text(root.querySelector('.mo-q')!)).toContain('Who will use it most?');
-    expect(text(root.querySelector('.mo-q__progress')!)).toBe('About you · Question 2 of 16');
+    expect(text(root.querySelector('.mo-q__progress')!)).toBe('Your price range');
     aboutYou(root);
     expect(text(root.querySelector('.mo-q')!)).toContain("What's the ZIP code where the pod is going?");
     button(root, 'Skip for now').click();
     expect(text(root.querySelector('.mo-q')!)).toContain('What will the pod have inside?');
-    expect(text(root.querySelector('.mo-q__progress')!)).toBe('Your pod · Question 7 of 16');
+    expect(text(root.querySelector('.mo-q__progress')!)).toBe('Your pod');
     chooseInside(root, ['none']);
     expect(text(root.querySelector('.mo-q')!)).toContain('Can a truck drive right up to the spot?');
     choose(root, 'truckAccess', 'no');
@@ -448,7 +490,7 @@ describe('createApp', () => {
     const card = text(second.root.querySelector('.mo-card')!);
     expect(card).toContain('The Twelve');
     expect(card).toContain('truck + shed mule');
-    expect(text(second.root.querySelector('.mo-q')!)).toContain('Does this fit your budget?');
+    expect(text(second.root.querySelector('.mo-q')!)).toContain('Still interested?');
     const stored = JSON.parse(second.storage.getItem(STORAGE_KEY)!);
     expect(stored.answers.truckAccess).toBe('no');
     expect(stored.modelOverride).toBeUndefined();
@@ -528,7 +570,6 @@ describe('createApp', () => {
     const sent = body(fetchFn);
     expect(sent.readable.answers).toBe([
       `${questionCopy('budget', 'sixteen').title}: Yes`,
-      `${questionCopy('whoUses', 'sixteen').title}: Just me`,
       `${questionCopy('when', 'sixteen').title}: Just exploring`,
       `${questionCopy('otherQuote', 'sixteen').title}: Not yet`,
       `${questionCopy('inside', 'sixteen').title}: None of these`,
@@ -804,7 +845,7 @@ describe('createApp', () => {
     expect(qTitle(root)).toBe(questionCopy('truckAccess', 'twelve').title);
     cardButton(root, 'Switch to the Sixteen').click();
     expect(qTitle(root)).toBe(questionCopy('truckAccess', 'sixteen').title);
-    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers).toEqual({ budget: 'yes', whoUses: 'me', when: 'exploring', otherQuote: 'no', mustGetRight: '', inside: ['shower'] });
+    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers).toEqual({ budget: 'yes', when: 'exploring', otherQuote: 'no', inside: ['shower'] });
   });
 
   it('start() with a model of different clearances clears path width and overhead; the same model keeps them', () => {
@@ -872,51 +913,11 @@ describe('createApp', () => {
     expect(t).toContain('An electrician adds a 30-amp outdoor outlet near the pod');
   });
 
-describe('About you in the app', () => {
-  function toFreeText(root: HTMLElement): void {
-    choose(root, 'budget', 'yes');
-    choose(root, 'whoUses', 'me');
-    choose(root, 'when', 'exploring');
-    choose(root, 'otherQuote', 'no');
-    expect(qTitle(root)).toBe(questionCopy('mustGetRight', 'sixteen').title);
-  }
-
-  it('keeps the typed text when the client goes back and forth', () => {
-    const { root, app, storage } = setup();
-    app.start(snapshot);
-    toFreeText(root);
-    root.querySelector('textarea')!.value = 'The door must face the garden';
-    button(root, 'Next').click();
-    expect(qTitle(root)).toBe(questionCopy('zip', 'sixteen').title);
-    button(root, 'Back').click();
-    expect(root.querySelector('textarea')!.value).toBe('The door must face the garden');
-    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers.mustGetRight).toBe('The door must face the garden');
-  });
-
-  it('Skip stores an empty string and moves on', () => {
-    const { root, app, storage } = setup();
-    app.start(snapshot);
-    toFreeText(root);
-    button(root, 'Skip').click();
-    expect(qTitle(root)).toBe(questionCopy('zip', 'sixteen').title);
-    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).answers.mustGetRight).toBe('');
-  });
-
-  it('a typed "unsure" moves on and adds nothing to the rep list', () => {
-    const { root, app } = setup();
-    app.start(snapshot);
-    toFreeText(root);
-    root.querySelector('textarea')!.value = 'unsure';
-    button(root, 'Next').click();
-    expect(qTitle(root)).toBe(questionCopy('zip', 'sixteen').title);
-    expect(text(root.querySelector('.mo-card')!)).not.toContain("We'll check these with you on the call");
-  });
-
+describe('when and other quotes in the app', () => {
   it('"as soon as possible" puts the timing note and the rep line on the card', () => {
     const { root, app } = setup();
     app.start(snapshot);
     choose(root, 'budget', 'yes');
-    choose(root, 'whoUses', 'me');
     choose(root, 'when', 'asap');
     const card = text(root.querySelector('.mo-card')!);
     expect(card).toContain('Our build time is about');
@@ -924,22 +925,20 @@ describe('About you in the app', () => {
     expect(card).toContain(toCheckText('timing'));
   });
 
-  it('puts the text and the quote line in the rep list sent to Airtable, quoted', async () => {
+  it('puts the quote line in the rep list sent to Airtable', async () => {
     const { root, app, fetchFn } = setup();
     app.start(snapshot);
     choose(root, 'budget', 'yes');
-    choose(root, 'whoUses', 'me');
     choose(root, 'when', 'exploring');
     choose(root, 'otherQuote', 'yes');
-    root.querySelector('textarea')!.value = 'Quiet at night';
-    button(root, 'Next').click();
+    button(root, 'Continue').click();
     skipToPlan(root);
     planButton(root, 'Get my quote').click();
     fillLeadForm(root, 'a@b.co');
     await flush();
     const sent = body(fetchFn);
     expect(sent.readable.toCheck).toContain('Has another quote');
-    expect(sent.readable.toCheck).toContain('One thing to get right: "Quiet at night"');
+    expect(sent.readable.toCheck).not.toContain('One thing to get right');
   });
 });
 });

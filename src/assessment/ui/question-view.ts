@@ -2,24 +2,27 @@
 // nothing the client types is ever parsed as HTML. The drawings are the one exception: they are
 // constant SVG strings from drawings.ts.
 import './question-view.css';
-import type { ModelId, QuestionId } from '../core/types';
+import type { Answers, ModelId, QuestionId } from '../core/types';
 import { lookupLocation } from '../core/location';
-import { QUESTION_GROUP } from '../core/questions';
+import { PRICE_SCREEN_EXTRAS, QUESTION_GROUP } from '../core/questions';
 import { MODELS } from '../core/data';
-import { rangeLine } from './copy';
+import { averageLine, startsAtLine } from './copy';
 import { NO_DRAWING, baseOptionsDrawing, drawing, panelDrawing, powerOptionsDrawing } from './drawings';
 import { BASE_EXPLAINER, PANEL_EXPLAINER, POWER_EXPLAINER, questionCopy, type QuestionCopy } from './questions-copy';
 
 export interface QuestionView {
   id: QuestionId;
-  index: number; // zero-based position among the visible questions
-  total: number;
   model: ModelId; // the effective model (after any "Switch to")
+  /** How many pods: the price screen times its figures by it. */
+  qty: number;
   /** The stored answer: a string, or the ticked options for a "multi" question. */
   value: string | string[] | undefined;
   /** Power for the spec link: 30A, or 50A with a bathroom or kitchenette. */
   amps: 30 | 50;
   canGoBack: boolean;
+  /** The picks made on the price screen, under the budget. */
+  when?: Answers['when'];
+  otherQuote?: Answers['otherQuote'];
 }
 
 const TITLE_ID = 'mo-q-title';
@@ -193,28 +196,56 @@ function specLink(kind: 'base' | 'power', q: QuestionView): HTMLElement {
   return p;
 }
 
-/** The price range card above the budget options (spec 5.1): the range and what it covers. */
-function rangeCard(q: QuestionView, included: string): HTMLElement {
+const PRICE_CARD_ID = 'mo-q-price';
+
+/** The price card above "Still interested?" (spec 5.1): what the pod starts at, what most projects average, and a note. */
+function priceCard(q: QuestionView, note: string): HTMLElement {
   const card = h('div', 'mo-q__range');
-  card.append(h('p', 'mo-q__range-line', rangeLine(q.model)), h('p', 'mo-q__range-note', included));
+  card.id = PRICE_CARD_ID;
+  card.append(
+    h('p', 'mo-q__range-line', startsAtLine(q.model, q.qty)),
+    h('p', 'mo-q__range-line', averageLine(q.model, q.qty)),
+    h('p', 'mo-q__range-note', note),
+  );
   return card;
 }
 
-/** After "It's more than I planned" on a bigger pod: the Twelve's range and the way to switch. */
-function smallerPodOffer(el: HTMLElement): HTMLElement {
+/** After "It's more than I planned" on a bigger pod: the Twelve's lines and the way to switch. */
+function smallerPodOffer(el: HTMLElement, qty: number): HTMLElement {
   const offer = h('div', 'mo-q__range mo-q__range--offer');
   offer.append(
-    h('p', 'mo-q__range-line', rangeLine('twelve')),
+    h('p', 'mo-q__range-line', startsAtLine('twelve', qty)),
+    h('p', 'mo-q__range-line', averageLine('twelve', qty)),
     button(`Switch to the ${MODELS.twelve.name}`, 'mo-q__btn', () => emit(el, 'minio:switch-model', 'twelve')),
   );
   return offer;
+}
+
+/** One of the optional questions under the budget (spec 5.1): a heading and its choice buttons. No Skip: Continue works without it. */
+function priceScreenExtra(el: HTMLElement, id: (typeof PRICE_SCREEN_EXTRAS)[number], q: QuestionView): HTMLElement[] {
+  const copy = questionCopy(id, q.model);
+  const titleId = `mo-q-${id}-title`;
+  const title = h('h3', 'mo-q__subtitle', copy.title);
+  title.id = titleId;
+  const group = h('div', 'mo-q__options');
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-labelledby', titleId);
+  group.dataset.question = id;
+  for (const opt of copy.options) {
+    const b = h('button', 'mo-q__option', opt.label);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(q[id] === opt.value));
+    b.addEventListener('click', () => emit(el, 'minio:answer', { id, value: opt.value }));
+    group.append(b);
+  }
+  return [title, group];
 }
 
 export function renderQuestion(el: HTMLElement, q: QuestionView): void {
   const copy = questionCopy(q.id, q.model);
   el.className = 'mo-q';
 
-  const progress = h('p', 'mo-q__progress', `${QUESTION_GROUP[q.id]} · Question ${q.index + 1} of ${q.total}`);
+  const progress = h('p', 'mo-q__progress', QUESTION_GROUP[q.id]);
 
   const art = h('div', 'mo-q__art');
   const drawn = !(NO_DRAWING as readonly string[]).includes(q.id);
@@ -244,6 +275,7 @@ export function renderQuestion(el: HTMLElement, q: QuestionView): void {
     controls = h('div', 'mo-q__options');
     controls.setAttribute('role', 'group');
     controls.setAttribute('aria-labelledby', TITLE_ID);
+    controls.dataset.question = q.id;
     for (const opt of copy.options) {
       const b = h('button', 'mo-q__option', opt.label);
       b.type = 'button';
@@ -259,17 +291,26 @@ export function renderQuestion(el: HTMLElement, q: QuestionView): void {
   }
 
   if (q.id === 'budget') {
-    // The price screen: the range card replaces the drawing and the how-to-measure help.
-    el.replaceChildren(progress, title, rangeCard(q, copy.help), controls);
-    if (q.value === 'over' && q.model !== 'twelve') el.append(smallerPodOffer(el));
+    // The price screen: the price card replaces the drawing and the how-to-measure help. Focus lands on
+    // the title, which points to the card so a screen reader reads the prices with it.
+    title.setAttribute('aria-describedby', PRICE_CARD_ID);
+    el.replaceChildren(progress, priceCard(q, copy.help), title, controls);
+    if (q.value === 'over' && q.model !== 'twelve') el.append(smallerPodOffer(el, q.qty));
+    for (const id of PRICE_SCREEN_EXTRAS) el.append(...priceScreenExtra(el, id, q));
+    // Nothing here moves on by itself: once the budget has an answer, Continue does.
+    if (q.value !== undefined) {
+      const row = h('div', 'mo-q__row mo-q__next');
+      row.append(button('Continue', 'mo-q__btn mo-q__btn--primary', () => emit(el, 'minio:next')));
+      el.append(row);
+    }
   } else if (!drawn) {
     el.replaceChildren(progress, title, controls);
   } else {
     el.replaceChildren(progress, art, title, controls);
   }
   // Once a question has an answer (including "I'm not sure", which stays here with the help open),
-  // Next moves on. The ZIP question has its own Next.
-  if (q.id !== 'zip' && copy.kind !== 'text' && copy.kind !== 'multi' && q.value !== undefined) {
+  // Next moves on. The ZIP question has its own Next, and the price screen its Continue.
+  if (q.id !== 'zip' && q.id !== 'budget' && copy.kind !== 'text' && copy.kind !== 'multi' && q.value !== undefined) {
     const row = h('div', 'mo-q__row mo-q__next');
     row.append(button('Next', 'mo-q__btn mo-q__btn--primary', () => emit(el, 'minio:next')));
     el.append(row);

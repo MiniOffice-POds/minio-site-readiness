@@ -4,8 +4,8 @@ import { QUESTION_ORDER } from '../../src/assessment/core/questions';
 import type { QuestionId } from '../../src/assessment/core/types';
 
 const ALL: QuestionId[] = QUESTION_ORDER;
-// About you questions are about the client: no how-to-measure steps, and only whoUses has a "not sure" choice.
-const ABOUT_YOU: QuestionId[] = ['whoUses', 'when', 'otherQuote', 'mustGetRight', 'accessNotes']; // accessNotes: free text, nothing to measure
+// accessNotes is free text with nothing to measure: no how-to-measure steps.
+const ABOUT_YOU: QuestionId[] = ['accessNotes'];
 
 describe('question copy', () => {
   it('every visible question has copy, steps and an "I\'m not sure" option (except zip)', () => {
@@ -14,7 +14,6 @@ describe('question copy', () => {
       expect(c.title.length).toBeGreaterThan(0);
       if (ABOUT_YOU.includes(id)) {
         expect(c.steps, id).toEqual([]);
-        if (id === 'whoUses') expect(c.options.at(-1)).toEqual({ value: 'unsure', label: 'Not sure yet' });
         continue;
       }
       if (id !== 'budget') expect(c.steps.length).toBeGreaterThan(0);
@@ -52,7 +51,6 @@ describe('question copy', () => {
   it('option values match the Answers types', () => {
     const values = (id: QuestionId) => questionCopy(id, 'sixteen').options.map((o) => o.value);
     expect(values('budget')).toEqual(['yes', 'stretch', 'over', 'unsure']);
-    expect(values('whoUses')).toEqual(['me', 'partner', 'clients', 'family', 'unsure']);
     expect(values('when')).toEqual(['asap', '1to3', '3to6', 'later', 'exploring']);
     expect(values('otherQuote')).toEqual(['yes', 'no']);
     expect(values('pathGround')).toEqual(['solid', 'soft', 'shortSteps', 'steep', 'unsure']);

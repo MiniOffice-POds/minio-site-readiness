@@ -17,11 +17,10 @@ export type InsideItem = 'half' | 'shower' | 'kitchenette' | 'none' | 'unsure';
 export type Band = 'lt25' | '25to50' | '50to100' | 'gt100' | 'unsure';
 export interface Answers {
   budget?: 'yes' | 'stretch' | 'over' | 'unsure';
-  whoUses?: 'me' | 'partner' | 'clients' | 'family' | 'unsure';
+  /** Answered on the price screen, under the budget. Optional: never in QUESTION_ORDER. */
   when?: 'asap' | '1to3' | '3to6' | 'later' | 'exploring';
+  /** Answered on the price screen, under the budget. Optional: never in QUESTION_ORDER. */
   otherQuote?: 'yes' | 'no';
-  /** Free text, at most 500 characters. Never read by the rules; '' means skipped. */
-  mustGetRight?: string;
   zip?: string;
   truckAccess?: 'yes' | 'no' | 'unsure';
   pathWidth?: 'wide' | 'narrow' | 'unsure';

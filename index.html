@@ -81,15 +81,6 @@
       width: auto;
     }
 
-    .header-step-badge {
-      margin-left: auto;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--slate);
-      white-space: nowrap;
-      letter-spacing: 0.01em;
-    }
-
     .progress-track {
       height: 4px;
       background: rgba(147, 152, 165, 0.22);
@@ -1394,7 +1385,6 @@
           </g>
         </svg>
       </div>
-      <span class="header-step-badge" id="step-badge" aria-live="polite">Step 1 of 6</span>
     </div>
 
     <div class="progress-track" role="progressbar" aria-valuenow="17" aria-valuemin="0" aria-valuemax="100" aria-label="Assessment progress">
@@ -1759,7 +1749,6 @@ function loadState() {
 
 /* ── DOM REFS ─────────────────────────────────────────────── */
 const progressFill  = document.getElementById('progress-fill');
-const stepBadge     = document.getElementById('step-badge');
 const stepLabelText = document.getElementById('step-label-text');
 const btnBack       = document.getElementById('btn-back');
 const btnNext       = document.getElementById('btn-next');
@@ -1777,7 +1766,6 @@ function updateHeader() {
 
   progressFill.style.width = pct + '%';
   progressFill.parentElement.setAttribute('aria-valuenow', Math.round(pct));
-  stepBadge.textContent     = `Step ${step.stepNum} of ${TOTAL_STEPS}`;
   stepLabelText.textContent = step.label;
 }
 

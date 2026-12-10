@@ -1,11 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import {
-  NO_ZIP_TEXT, PHOTO_ADVISOR_LINE, PHOTO_REQUEST, PHOTO_SEND_LABEL, PHOTO_SKIP_LABEL, PHOTO_TITLE, REP_LIST_TITLE, coverageText, headline, noteText, rangeLine, reasonText, toCheckText,
+  NO_ZIP_TEXT, PHOTO_ADVISOR_LINE, PHOTO_REQUEST, PHOTO_SEND_LABEL, PHOTO_SKIP_LABEL, PHOTO_TITLE, REP_LIST_TITLE, coverageText, headline, noteText, reasonText, toCheckText,
+  AVERAGE, STARTS_AT, averageLine, startsAtLine,
 } from '../../src/assessment/ui/copy';
-import { PRICE_RANGES } from '../../src/assessment/core/price-range';
+import { createPricing } from '../../vendor/permit-guide-pricing.js';
+import { MODEL_INPUTS } from '../../src/assessment/core/verdict-range';
+import { MODELS } from '../../src/assessment/core/data';
 import { recommend } from '../../src/assessment/core/rules';
 import { QUESTION_ORDER } from '../../src/assessment/core/questions';
-import type { PlannerSnapshot, Recommendation } from '../../src/assessment/core/types';
+import type { ModelId, PlannerSnapshot, Recommendation } from '../../src/assessment/core/types';
 
 const snapshot: PlannerSnapshot = {
   model: 'sixteen', rotation: 0, yardW: 40, yardD: 30, lot: { shape: 'rect' }, podX: 20, podY: 15, podUse: 'office', qty: 1, objects: [],
@@ -50,7 +53,7 @@ describe('reasons and notes', () => {
   });
 });
 
-describe('the timing note and About you rep lines', () => {
+describe('the timing note and the when and quote rep lines', () => {
   it('writes the timing note with the lead time range, or one number', () => {
     expect(noteText('timing', { minWeeks: 4, maxWeeks: 9 })).toBe(
       "Our build time is about 4 to 9 weeks after we receive payment. We'll talk through timing on the call.");
@@ -69,12 +72,35 @@ describe('the timing note and About you rep lines', () => {
   });
 });
 
-describe('rangeLine and the budget check', () => {
-  it('writes the range with dollar signs and thousands separators', () => {
-    const { low, high } = PRICE_RANGES.sixteen;
-    const fmt = (n: number) => '$' + n.toLocaleString('en-US');
-    expect(rangeLine('sixteen')).toBe(`Most Sixteen projects land between ${fmt(low)} and ${fmt(high)}, delivered and hooked up.`);
-    expect(rangeLine('twelve')).toContain('$37,000 and $51,000');
+describe('the opening price lines and the budget check', () => {
+  it('one pod: what it starts at and what most projects average', () => {
+    expect(startsAtLine('sixteen', 1)).toBe('The Sixteen starts at $33,900.');
+    expect(averageLine('sixteen', 1)).toBe('Most Sixteen projects average around $49,000, delivered and set up.');
+  });
+  it('several pods: both figures times the pod count', () => {
+    expect(startsAtLine('sixteen', 2)).toBe('2 Sixteens start at $67,800.');
+    expect(averageLine('sixteen', 2)).toBe('For 2 pods, that is around $98,000, delivered and set up.');
+    expect(startsAtLine('station', 3)).toBe('3 Stations start at $184,500.');
+  });
+  it('raises an error for a pod count that is not a whole number from 1', () => {
+    for (const qty of [0, -1, 1.5, NaN]) {
+      expect(() => startsAtLine('twelve', qty), String(qty)).toThrow();
+      expect(() => averageLine('twelve', qty), String(qty)).toThrow();
+    }
+  });
+  it('the averages are the ClickUp figures', () => {
+    expect(AVERAGE).toEqual({ twelve: 36000, sixteen: 49000, station: 83000 });
+  });
+  it('STARTS_AT matches the pod line of the vendored Permit Guide engine', () => {
+    for (const m of Object.keys(MODEL_INPUTS) as ModelId[]) {
+      const { model, sqft, width } = MODEL_INPUTS[m];
+      const lines = createPricing(
+        { model, sqft, width, qty: 1, extras: [], zip: '98103', result: 'U1', branch: 'diy' }, { extras: [] },
+      ).quoteLines();
+      const pod = lines.find((l) => l.label === `The ${MODELS[m].name}`);
+      expect(pod, m).toBeDefined();
+      expect(STARTS_AT[m], m).toBe(pod!.amount);
+    }
   });
   it('the rep line for budget', () => {
     expect(toCheckText('budget')).toBe('Talk through budget and options, e.g. a smaller pod');

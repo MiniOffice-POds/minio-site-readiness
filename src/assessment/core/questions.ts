@@ -1,15 +1,17 @@
 import type { Answers, QuestionId } from './types';
 
 export const QUESTION_ORDER: QuestionId[] = [
-  'budget', 'whoUses', 'when', 'otherQuote', 'mustGetRight', 'zip', 'inside', 'truckAccess', 'pathWidth', 'turn', 'removable', 'overhead', 'pathGround',
+  'budget', 'zip', 'inside', 'truckAccess', 'pathWidth', 'turn', 'removable', 'overhead', 'pathGround',
   'powerLines', 'streetDistance', 'kitAccess', 'accessNotes', 'existingBase', 'groundFlat', 'surface', 'panelDistance', 'panelRoute',
 ];
 
-export type QuestionGroup = 'Your price range' | 'About you' | 'Your pod' | 'Getting it there' | 'The spot' | 'Power';
+/** Asked on the budget's screen, below it, with no screen of their own (spec 5.1). */
+export const PRICE_SCREEN_EXTRAS = ['when', 'otherQuote'] as const satisfies readonly QuestionId[];
+
+export type QuestionGroup = 'Your price range' | 'Your pod' | 'Getting it there' | 'The spot' | 'Power';
 
 export const QUESTION_GROUP: Record<QuestionId, QuestionGroup> = {
-  budget: 'Your price range',
-  whoUses: 'About you', when: 'About you', otherQuote: 'About you', mustGetRight: 'About you',
+  budget: 'Your price range', when: 'Your price range', otherQuote: 'Your price range',
   zip: 'Your pod', inside: 'Your pod',
   truckAccess: 'Getting it there', pathWidth: 'Getting it there', turn: 'Getting it there',
   removable: 'Getting it there', overhead: 'Getting it there', pathGround: 'Getting it there',

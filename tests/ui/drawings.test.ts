@@ -8,7 +8,7 @@ import { KIT_EXPLAINER } from '../../src/assessment/ui/plan-copy';
 import { QUESTION_ORDER as ALL_QUESTIONS } from '../../src/assessment/core/questions';
 import { KIT_ACCESS_FT, MULE_TURN_FT } from '../../src/assessment/core/data';
 
-// The budget screen shows a price range and the About you questions are about the client: no drawing.
+// The budget screen shows its price lines and the questions on it are about the client: no drawing.
 const QUESTION_ORDER = ALL_QUESTIONS.filter((id) => !(NO_DRAWING as readonly string[]).includes(id));
 
 describe('drawings', () => {
@@ -48,8 +48,8 @@ describe('drawings', () => {
   });
 
   it('the budget question has no drawing', () => expect(() => drawing('budget', 'sixteen')).toThrow(/budget/));
-  it('the About you questions have no drawing', () => {
-    for (const id of ['whoUses', 'when', 'otherQuote', 'mustGetRight', 'accessNotes'] as const) {
+  it('the price screen questions and the access notes have no drawing', () => {
+    for (const id of ['budget', 'when', 'otherQuote', 'accessNotes'] as const) {
       expect(() => drawing(id, 'sixteen'), id).toThrow(new RegExp(id));
     }
   });

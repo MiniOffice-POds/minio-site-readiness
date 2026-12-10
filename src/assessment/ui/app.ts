@@ -6,7 +6,7 @@ import { MODELS, MULE_TURN_FT } from '../core/data';
 import { handoffAnswers, handoffUrl, PERMIT_GUIDE_URL } from '../core/handoff';
 import { lookupLocation } from '../core/location';
 import { leadTime, priceRecommendation } from '../core/pricing';
-import { QUESTION_GROUP, QUESTION_ORDER, visibleQuestions } from '../core/questions';
+import { PRICE_SCREEN_EXTRAS, QUESTION_ORDER, visibleQuestions } from '../core/questions';
 import { recommend, minClearance } from '../core/rules';
 import type { Answers, ModelId, PlannerSnapshot, QuestionId } from '../core/types';
 import { renderCard } from './card';
@@ -121,12 +121,13 @@ export function createApp(root: HTMLElement, deps: AppDeps) {
     else if (flow?.kind === 'saved') renderSaved(slot);
     else if (s.currentId === 'end') renderPlan(slot, { ...view, offerPrint, photos: s.answers.photos });
     else {
-      const visible = visibleQuestions(s.answers);
-      const index = visible.indexOf(s.currentId);
-      if (index < 0) throw new Error(`Question "${s.currentId}" is not visible for these answers`);
+      if (!visibleQuestions(s.answers).includes(s.currentId)) {
+        throw new Error(`Question "${s.currentId}" is not visible for these answers`);
+      }
       renderQuestion(slot, {
-        id: s.currentId, index, total: visible.length, model: view.rec.model,
+        id: s.currentId, model: view.rec.model, qty: s.snapshot.qty,
         value: s.answers[s.currentId], amps: view.rec.amps, canGoBack: true,
+        when: s.answers.when, otherQuote: s.answers.otherQuote,
       });
     }
   }
@@ -154,19 +155,27 @@ export function createApp(root: HTMLElement, deps: AppDeps) {
   }
 
   function onAnswer(id: QuestionId, value: string | string[]): void {
-    if (!QUESTION_ORDER.includes(id)) throw new Error(`Unknown question: ${String(id)}`);
     const s = current();
+    const extra = (PRICE_SCREEN_EXTRAS as readonly QuestionId[]).includes(id);
+    if (extra && s.currentId !== 'budget') throw new Error(`"${id}" is answered on the price screen only`);
+    if (!extra && !QUESTION_ORDER.includes(id)) throw new Error(`Unknown question: ${String(id)}`);
     const before = compute(s).rec;
     (s.answers as Record<string, string | string[]>)[id] = value;
     change = describeChange(before, compute(s).rec);
-    // "I'm not sure" stays on the question with the how-to-measure help open; Next moves on.
-    // The budget question has no help to open: "Not sure yet" moves on. "More than I planned" stays,
-    // to show the Twelve's range and "Switch to the Twelve" (spec 5.1), unless it is the Twelve.
-    // The About you questions have no help to open, so they always move on. That includes the free
-    // text, where a typed "unsure" is just text.
-    const stays = id === 'budget' ? value === 'over' && compute(s).rec.model !== 'twelve'
-      : QUESTION_GROUP[id] === 'About you' || Array.isArray(value) ? false : value === 'unsure';
-    goTo(stays ? id : nextAfter(id));
+    // The price screen never moves on by itself: the budget, when and other quotes are all on it, and
+    // Continue moves on (spec 5.1). It redraws in place with focus back on the button pressed, so a tap
+    // lower down does not jump to the title. Elsewhere "I'm not sure" stays on the question with the
+    // how-to-measure help open, and Next moves on.
+    if (id === 'budget' || extra) {
+      s.currentId = 'budget';
+      save();
+      render(false);
+      const pressed = panelHost.querySelector<HTMLElement>(`[data-question="${id}"] [aria-pressed="true"]`);
+      if (!pressed) throw new Error(`The price screen shows no pressed button for "${id}"`);
+      pressed.focus();
+      return;
+    }
+    goTo(!Array.isArray(value) && value === 'unsure' ? id : nextAfter(id));
   }
 
   function onBack(): void {

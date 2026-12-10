@@ -159,10 +159,10 @@ export function overheadDrawing(model: ModelId): string {
 
 // ---- The drawings ----
 
-// The budget screen shows the price range, and the About you questions are about the client,
-// not the spot: none of them has a drawing. The surface question has none either: spec 7 gives it
+// The budget screen shows its price lines, and when and otherQuote on it are about the client,
+// not the spot: none of them has a drawing. accessNotes is free text. The surface question has none either: spec 7 gives it
 // no drawing, and the base options explainer (baseOptionsDrawing) sits on the existing-base question.
-export const NO_DRAWING = ['budget', 'whoUses', 'when', 'otherQuote', 'mustGetRight', 'accessNotes', 'surface'] as const;
+export const NO_DRAWING = ['budget', 'when', 'otherQuote', 'accessNotes', 'surface'] as const;
 type Undrawn = typeof NO_DRAWING[number];
 const DRAWINGS: Record<Exclude<QuestionId, Undrawn>, (model: ModelId) => string> = {
   zip: () => svg('A house and the spot for the pod, with a pin on the spot and the ZIP code on its address marked',
