@@ -20,7 +20,7 @@ Built by `handoffAnswers()` (the answers) and `handoffUrl()` (the link) in `src/
 | `from` | `readiness` | yes | Shows "Step 2 of 2" and "Picking up where you left off" |
 | `rid` | Airtable record id (`rec` plus 14 characters) | yes | Prefills first name and email server-side; goes into the Zoho lead note |
 | `model` | `Twelve`, `Sixteen`, `Station Pod` | yes | Skips "Which pod?" (shown as chosen, changeable). Follows any model switch made in the assessment |
-| `qty` | `2` to `10` | when above 1 | Sets the number of pods (1 to 10). Left out for a single pod |
+| `qty` | `1` to `10` | always sent, 1 to 10 | Sets the number of pods and skips the quantity screen |
 | `zip` | ZIP or postal code as typed, trimmed | when known | Skips the ZIP screen |
 | `extras` | comma list of `1/2 bath`, `3/4 bath`, `Kitchenette` (in that order) | when the client ticked any | Pre-ticks those extras; the extras screen still shows |
 | `clearance` | `yes`, `no` | see below | Skips "Enough room to get it through?" |

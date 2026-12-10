@@ -77,7 +77,7 @@ export function handoffUrl(base: string, recordId: string, h: HandoffAnswers): s
   put('from', 'readiness');
   put('rid', recordId);
   put('model', MODEL_NAME[h.model]);
-  if (h.qty > 1) put('qty', String(h.qty));
+  put('qty', String(h.qty));
   put('zip', h.zip);
   put('extras', h.extras.join(','));
   put('clearance', h.clearance);

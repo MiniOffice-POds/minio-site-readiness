@@ -1,4 +1,5 @@
 import type { ModelId } from './types';
+import { MODEL_INPUTS } from './verdict-range';
 
 export type PriceRange = { low: number; high: number };
 
@@ -10,12 +11,6 @@ export const PRICE_RANGES: Record<ModelId, PriceRange> = {
 };
 export const PRICE_RANGES_SOURCE = { commit: '08d6a5b', date: '2026-12-07' };
 // END GENERATED
-
-const MODEL_INPUTS: Record<ModelId, { model: string; sqft: number; width: number }> = {
-  twelve: { model: 'Twelve', sqft: 96, width: 8 },
-  sixteen: { model: 'Sixteen', sqft: 160, width: 10 },
-  station: { model: 'Station Pod', sqft: 300, width: 10 },
-};
 
 type QuoteLine = { amount: unknown };
 type CreatePricing = (answers: object, chosen: object) => { quoteLines(): QuoteLine[] };

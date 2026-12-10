@@ -8,14 +8,14 @@ const params = (answers: Answers, model: ModelId = 'sixteen', qty = 1, base: Bas
 const keys = (answers: Answers): string[] => Array.from(params(answers).keys());
 
 describe('handoffUrl', () => {
-  it('always carries from, rid and model, on the Permit Guide address', () => {
+  it('always carries from, rid, model and qty, on the Permit Guide address', () => {
     const url = new URL(handoffUrl(PERMIT_GUIDE_URL, RID, handoffAnswers('sixteen', 1, {}, 'gravel')));
     expect(PERMIT_GUIDE_URL).toBe('https://minio-permit-guide.vercel.app/');
     expect(url.origin + url.pathname).toBe('https://minio-permit-guide.vercel.app/');
     expect(url.searchParams.get('from')).toBe('readiness');
     expect(url.searchParams.get('rid')).toBe(RID);
     expect(url.searchParams.get('model')).toBe('Sixteen');
-    expect(keys({})).toEqual(['from', 'rid', 'model']);
+    expect(keys({})).toEqual(['from', 'rid', 'model', 'qty']);
   });
 
   it('names each model the way the Permit Guide does', () => {
@@ -129,12 +129,10 @@ describe('handoffUrl', () => {
   });
 
   describe('qty', () => {
-    it('is written when above 1', () => {
+    it('is always written, 1 included, so the Permit Guide skips its quantity screen', () => {
+      expect(params({}, 'sixteen', 1).get('qty')).toBe('1');
       expect(params({}, 'sixteen', 3).get('qty')).toBe('3');
       expect(params({}, 'sixteen', 10).get('qty')).toBe('10');
-    });
-    it('is left out at 1', () => {
-      expect(params({}, 'sixteen', 1).has('qty')).toBe(false);
     });
   });
 
