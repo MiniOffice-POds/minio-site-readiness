@@ -235,7 +235,7 @@ describe('budget question', () => {
   it('shows what the pod starts at and what most projects average, above "Still interested?"', () => {
     const el = budget({ model: 'sixteen' });
     expect(text(el)).toContain('The Sixteen starts at $33,900.');
-    expect(text(el)).toContain('Most Sixteen projects average around $49,000, delivered and set up.');
+    expect(text(el)).toContain("Most Sixteen projects run around $60,000 if the pod needs permits and we handle them, or $46,000 if the permit package isn't purchased or needed.");
     expect(el.querySelector('h2')!.textContent).toBe('Still interested?');
     const range = el.querySelector('.mo-q__range')!;
     const options = el.querySelector('[data-question="budget"]')!;
@@ -247,7 +247,7 @@ describe('budget question', () => {
   it('times both lines by the pod count', () => {
     const el = budget({ model: 'sixteen', qty: 2 });
     expect(text(el)).toContain('2 Sixteens start at $67,800.');
-    expect(text(el)).toContain('For 2 pods, that is around $98,000, delivered and set up.');
+    expect(text(el)).toContain('For 2 pods, that is around $120,000 with our permit package, or $92,000 without it.');
   });
 
   it('offers the four answers and dispatches minio:answer', () => {
@@ -316,7 +316,7 @@ describe('budget question', () => {
       const el = budget({ model, value: 'over', qty: 2 });
       const offer = el.querySelector('.mo-q__range--offer')!;
       expect(text(offer)).toContain('2 Twelves start at $56,900.');
-      expect(text(offer)).toContain('For 2 pods, that is around $72,000, delivered and set up.');
+      expect(text(offer)).toContain('For 2 pods, that is around $106,000 with our permit package, or $78,000 without it.');
       const events = listen(el, 'minio:switch-model');
       button(el, 'Switch to the Twelve').click();
       expect(events).toEqual(['twelve']);

@@ -180,10 +180,17 @@ export function formatMoney(n: number): string {
 export const STARTS_AT: Record<ModelId, number> = { twelve: 28450, sixteen: 33900, station: 61500 };
 
 /**
- * The average project price, delivered and set up. Source: Fred's ClickUp order data, 2026-12-10,
- * rounded to the nearest $1k: Twelve 8 orders, Sixteen 31 orders, Station 7 orders.
+ * The typical project price, from the Permit Guide's own pricing (vendor/permit-guide-pricing.js): 1 pod,
+ * standard delivery (tilt trailer, R1; with permits the Station is assembled on site, R0), gravel pad, no extras, the
+ * median over every ZIP3, rounded to the nearest $1k. permitted: the pod needs permits and we handle them.
+ * diy: no permit package, null when the pod always needs permits (Fred, 2026-12-11).
+ * tests/core/typical-price.test.ts recomputes these from the vendored engine, so a price change fails it.
  */
-export const AVERAGE: Record<ModelId, number> = { twelve: 36000, sixteen: 49000, station: 83000 };
+export const TYPICAL: Record<ModelId, { permitted: number; diy: number | null }> = {
+  twelve: { permitted: 53000, diy: 39000 },
+  sixteen: { permitted: 60000, diy: 46000 },
+  station: { permitted: 104000, diy: 76000 },
+};
 
 function checkQty(qty: number): void {
   if (!Number.isInteger(qty) || qty < 1) throw new Error(`Pod count must be a whole number from 1: ${qty}`);
@@ -199,13 +206,22 @@ export function startsAtLine(model: ModelId, qty: number): string {
     : `${qty} ${name}s start at ${formatMoney(STARTS_AT[model] * qty)}.`;
 }
 
-// DRAFT for Fred: the opening price screen (spec 5.1).
-/** "Most Sixteen projects average around $49,000, delivered and set up." or, for several pods, the average times the count. */
+// DRAFT for Fred: the opening price screen (spec 5.1), Fred's wording of 2026-12-11.
+/** "Most Sixteen projects run around $60,000 if the pod needs permits and we handle them, or $46,000 if the
+ *  permit package isn't purchased or needed." For several pods, both prices times the count. */
 export function averageLine(model: ModelId, qty: number): string {
   checkQty(qty);
+  const { permitted, diy } = TYPICAL[model];
+  const p = formatMoney(permitted * qty);
+  if (diy === null) {
+    return qty === 1
+      ? `Most ${MODELS[model].name} projects run around ${p}. It always needs permits, and we handle them.`
+      : `For ${qty} pods, that is around ${p}, with permits handled by us.`;
+  }
+  const d = formatMoney(diy * qty);
   return qty === 1
-    ? `Most ${MODELS[model].name} projects average around ${formatMoney(AVERAGE[model])}, delivered and set up.`
-    : `For ${qty} pods, that is around ${formatMoney(AVERAGE[model] * qty)}, delivered and set up.`;
+    ? `Most ${MODELS[model].name} projects run around ${p} if the pod needs permits and we handle them, or ${d} if the permit package isn't purchased or needed.`
+    : `For ${qty} pods, that is around ${p} with our permit package, or ${d} without it.`;
 }
 
 /** "$X – $Y", one figure when low = high, "+" suffix for "and up". For the rep and Airtable only. */
