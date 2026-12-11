@@ -157,7 +157,7 @@ describe('createApp', () => {
     choose(root, 'budget', 'over');
     const offer = text(root.querySelector('.mo-q__range--offer')!);
     expect(offer).toContain('2 Twelves start at $56,900.');
-    expect(offer).toContain('For 2 pods, that is around $72,000, delivered and set up.');
+    expect(offer).toContain('For 2 pods, that is around $106,000 with our permit package, or $78,000 without it.');
   });
 
   it('answering budget, when or other quotes stays on the price screen; Continue goes to the ZIP', () => {
