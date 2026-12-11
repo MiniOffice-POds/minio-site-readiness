@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from 'vitest';
-import { rangeSentence, renderVerdict, type VerdictView } from '../../src/assessment/ui/verdict-view';
+import {
+  PRICES_NOTE, PRICES_NO_ZIP, pricesBlock, priceFigure, renderVerdict, type VerdictView,
+} from '../../src/assessment/ui/verdict-view';
 import {
   TALK_FIRST_LINE, coverageText, leadTimeText, toCheckText, verdictChecks, verdictHeadline,
 } from '../../src/assessment/ui/copy';
@@ -14,7 +16,14 @@ import { FIXTURES } from './fixtures';
 const snapshot: PlannerSnapshot = {
   model: 'sixteen', rotation: 0, yardW: 40, yardD: 30, lot: { shape: 'rect' }, podX: 20, podY: 15, podUse: 'office', qty: 1, objects: [],
 };
-const RANGE: VerdictRange = { kind: 'range', low: 44000, high: 52000, zipKnown: true };
+const RANGE: VerdictRange = {
+  kind: 'prices', zipKnown: true,
+  permitted: { low: 52000, high: 53000, about: 53000 },
+  diy: { low: 38000, high: 45000, about: null },
+};
+const RANGE_PARTS = ['Your project would likely run', 'We handle permits', 'about $53,000', 'You handle permits', '$38,000 to $45,000', PRICES_NOTE];
+/** The text of each leaf element, in order. */
+const parts = (el: Element): string[] => Array.from(el.querySelectorAll('*')).filter((n) => n.children.length === 0).map((n) => n.textContent ?? '');
 
 const text = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ');
 
@@ -94,14 +103,32 @@ describe('verdictChecks', () => {
   });
 });
 
-describe('rangeSentence', () => {
-  it('a range, one figure, no ZIP, unpriced', () => {
-    expect(rangeSentence(RANGE)).toBe('Your project would likely run $44,000 to $52,000.');
-    expect(rangeSentence({ kind: 'range', low: 84000, high: 84000, zipKnown: true }))
-      .toBe('Your project would likely run about $84,000.');
-    expect(rangeSentence({ ...RANGE, zipKnown: false }))
-      .toBe('Your project would likely run $44,000 to $52,000. Add your ZIP for a closer number.');
-    expect(rangeSentence({ kind: 'unpriced' })).toBe("We'll confirm your price on a quick call.");
+describe('prices', () => {
+  it('one figure when the span is one, else low to high', () => {
+    expect(priceFigure({ low: 52000, high: 53000, about: 53000 })).toBe('about $53,000');
+    expect(priceFigure({ low: 38000, high: 45000, about: null })).toBe('$38,000 to $45,000');
+  });
+
+  it('two boxes, permits first, with the note', () => {
+    const block = pricesBlock(RANGE);
+    expect(Array.from(block.querySelectorAll('.mo-verdict__price-label')).map((n) => n.textContent))
+      .toEqual(['We handle permits', 'You handle permits']);
+    expect(parts(block)).toEqual(RANGE_PARTS);
+  });
+
+  it('one box when the client cannot handle permits', () => {
+    const block = pricesBlock({ ...RANGE, diy: null });
+    expect(block.querySelectorAll('.mo-verdict__price').length).toBe(1);
+    expect(text(block)).not.toContain('You handle permits');
+  });
+
+  it('the ZIP hint and the unpriced line', () => {
+    expect(parts(pricesBlock({ ...RANGE, zipKnown: false }))).toEqual([...RANGE_PARTS.slice(0, -1), `${PRICES_NOTE} ${PRICES_NO_ZIP}`]);
+    expect(text(pricesBlock({ kind: 'unpriced' }))).toBe("We'll confirm your price on a quick call.");
+  });
+
+  it('the note has no em dash', () => {
+    expect(PRICES_NOTE).not.toContain('\u2014');
   });
 });
 
@@ -112,7 +139,7 @@ describe('renderVerdict', () => {
     expect(el.querySelector('h2')!.textContent).toBe(verdictHeadline(v.rec));
     expect(el.querySelector('.mo-verdict__yard svg')).not.toBeNull();
     expect(Array.from(el.querySelectorAll('.mo-verdict__checks li')).map((li) => li.textContent)).toEqual(verdictChecks(v.rec));
-    expect(el.querySelector('.mo-verdict__range')!.textContent).toBe('Your project would likely run $44,000 to $52,000.');
+    expect(parts(el.querySelector('.mo-verdict__range')!)).toEqual(RANGE_PARTS);
   });
 
   it('lists the open items under To confirm, and has no To confirm without them', () => {
@@ -143,7 +170,7 @@ describe('renderVerdict', () => {
   it('shows the unpriced line and the ZIP hint', () => {
     renderVerdict(el, view({}, { range: { kind: 'unpriced' } }));
     expect(el.querySelector('.mo-verdict__range')!.textContent).toBe("We'll confirm your price on a quick call.");
-    renderVerdict(el, view({}, { range: { ...RANGE, zipKnown: false } }));
+    renderVerdict(el, view({}, { range: { ...RANGE, zipKnown: false } as VerdictRange }));
     expect(text(el)).toContain('Add your ZIP for a closer number.');
   });
 
@@ -200,7 +227,7 @@ describe('renderVerdict', () => {
     expect(text(el)).toContain(coverageText(seattle));
   });
 
-  it('the only price on the screen is the range line', () => {
+  it('the only prices on the screen are in the price block', () => {
     for (const [name, answers] of Object.entries(FIXTURES)) {
       renderVerdict(el, view(answers));
       el.querySelector('.mo-verdict__range')?.remove();

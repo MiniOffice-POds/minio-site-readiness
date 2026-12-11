@@ -42,6 +42,8 @@ function clearance(a: Answers, asked: (id: QuestionId) => boolean): YesNo | null
 }
 
 function turns(a: Answers, asked: (id: QuestionId) => boolean): YesNo | null {
+  // A truck that can drive up to the spot has no tight turn on the way (the turn question is skipped then).
+  if (a.truckAccess === 'yes') return 'no';
   if (!asked('turn')) return null;
   if (a.turn === 'none' || a.turn === 'roomy') return 'no';
   if (a.turn === 'tight' && asked('removable') && a.removable === 'no') return 'yes';

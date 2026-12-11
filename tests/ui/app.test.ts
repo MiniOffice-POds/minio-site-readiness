@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createApp } from '../../src/assessment/ui/app';
 import { questionCopy } from '../../src/assessment/ui/questions-copy';
 import { averageLine, headline, startsAtLine, toCheckText, verdictHeadline } from '../../src/assessment/ui/copy';
-import { rangeSentence } from '../../src/assessment/ui/verdict-view';
+import { pricesBlock } from '../../src/assessment/ui/verdict-view';
 import { handoffAnswers } from '../../src/assessment/core/handoff';
 import { verdictRange } from '../../src/assessment/core/verdict-range';
 import { recommend, minClearance } from '../../src/assessment/core/rules';
@@ -540,8 +540,8 @@ describe('createApp', () => {
     expect(document.activeElement).toBe(verdict.querySelector('h2'));
     expect(text(verdict)).toContain(toCheckText('baseSlab'));
     const range = verdictRange(handoffAnswers(rec.model, 1, SHORT_ANSWERS, rec.base));
-    expect(range.kind).toBe('range');
-    expect(verdict.querySelector('.mo-verdict__range')!.textContent).toBe(rangeSentence(range));
+    expect(range.kind).toBe('prices');
+    expect(verdict.querySelector('.mo-verdict__range')!.textContent).toBe(pricesBlock(range).textContent);
     expect(verdict.querySelector('.mo-verdict__yard svg [data-pod]')).not.toBeNull();
     expect(Array.from(verdict.querySelectorAll('button')).map((b) => b.textContent))
       .toEqual(["Let's talk", 'Get my full quote', 'Back']);

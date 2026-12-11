@@ -1,4 +1,4 @@
-// Vendored from github.com/fedserrano96-ai/minio-quoting-tool, commit 9cfc860 (pricing.js). Do not edit.
+// Vendored from github.com/fedserrano96-ai/minio-quoting-tool, commit 4ac19f6 (pricing.js). Do not edit.
 /* Mini·O Permit Guide pricing engine.
    Chris's pricing logic, moved here unchanged so the page and the server (/api/quote) compute the same quote.
    Only additions: the factory wrapper, podName() for display names, and line metadata (kind/unit/qty) for PandaDoc. */
@@ -145,7 +145,7 @@ function createPricing(answers, chosen) {
   }
   // Site work (Red Glove sheet, CA prices used nationwide): concrete slab with a building permit, gravel pad otherwise; electrical hookup always (30A, or 50A with a bath or kitchenette).
   const SITE = { slab: { 'Twelve': 7820, 'Sixteen': 12903, 'Station Pod': 18975 }, gravel: { 'Twelve': 3450, 'Sixteen': 4945, 'Station Pod': 6900 },
-                 slabPerSf: 81, gravelPerSf: 31, electrical: 1500, plumbing: 8000, permitElectrical: 3000, permitFull: 11920, closeUp: 5000 };
+                 slabPerSf: 81, gravelPerSf: 31, electrical: 1500, plumbing: 8000, permitPackage: 9000, closeUp: 5000 };
   function siteWorkLines() {
     const out = [], n = answers.qty || 1, each = n > 1 ? ' \u00b7 ' + n + ' units' : '';
     const permitted = answers.branch === 'permitted' && answers.result !== 'T1';
@@ -164,8 +164,9 @@ function createPricing(answers, chosen) {
     if (permitted) {
       const full = hasBuildingPermit();   // building permit vs electrical permit only
       const local = localRequirement();
-      const unit = (full ? SITE.permitFull : SITE.permitElectrical) + (local ? local.amount : 0);
-      const sub = (full ? 'Building permit: ' : 'Electrical permit: ') + 'plans, city submission, revisions, and any changes the city requires on your pod, until the permit is issued' + (local ? '. Includes ' + local.note.toLowerCase() + ' required where you live' : '');
+      // Fred, 2026-12-11: one $9,000 permit package for every permitted pod (permit package and project management fee). Everything else is on top.
+      const unit = SITE.permitPackage + (local ? local.amount : 0);
+      const sub = (full ? 'Building permit: ' : 'Electrical permit: ') + 'permit package and project management. Plans, city submission, revisions, and any changes the city requires on your pod, until the permit is issued' + (local ? '. Includes ' + local.note.toLowerCase() + ' required where you live' : '');
       if (n === 1) out.push({ label: 'Plans and permit approval', sub, amount: unit });
       else out.push({ label: 'Plans and permit approval', sub: 'Multi-unit project, quoted after we talk to your city. Usually between ' + money(unit) + ' and ' + money(unit * n) + ' for ' + n + ' pods.', amount: TBQ });
     }

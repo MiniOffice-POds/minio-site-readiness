@@ -40,7 +40,7 @@ Assessment inside answers map to `extras`: half bath is `1/2 bath`, bath with sh
 ### turns
 
 - `yes` for a tight turn that can't be taken out.
-- `no` for no turn or a roomy turn.
+- `no` for no turn or a roomy turn, and when a truck can drive up to the spot (the turn question is skipped then).
 - Left out for "not sure", a tight turn the client can take out, or a question not asked.
 
 ### power
