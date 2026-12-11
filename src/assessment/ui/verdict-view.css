@@ -37,7 +37,13 @@
 .mo-verdict__confirm ul { margin: 0; padding-left: 20px; }
 .mo-verdict__talk { margin: 8px 0 0; font-weight: 600; }
 
-.mo-verdict__range { margin: 0 0 16px; font-size: 20px; font-weight: 700; line-height: 1.3; }
+.mo-verdict__range { margin: 0 0 16px; }
+.mo-verdict__range-lead { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+.mo-verdict__prices { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 0 0 8px; }
+.mo-verdict__price { padding: 10px 12px; background: #f7f8f9; border-radius: 8px; }
+.mo-verdict__price-label { display: block; font-size: 13px; color: var(--mo-muted); }
+.mo-verdict__price-figure { display: block; font-size: 20px; font-weight: 700; line-height: 1.3; }
+.mo-verdict__range-note { margin: 0; font-size: 13px; color: var(--mo-muted); }
 .mo-verdict__saved {
   margin: 0 0 16px; padding: 10px 12px; font-size: 14px;
   background: #eef7f1; border-left: 3px solid var(--mo-green); border-radius: 4px;
@@ -55,5 +61,5 @@
 
 @media (max-width: 767px) {
   .mo-verdict__title { font-size: 22px; }
-  .mo-verdict__range { font-size: 18px; }
+  .mo-verdict__price-figure { font-size: 18px; }
 }

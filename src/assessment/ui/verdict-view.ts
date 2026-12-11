@@ -5,7 +5,7 @@
 // yard drawing, which yardSvg builds from numbers only. Buttons dispatch bubbling events; the app
 // decides what they do.
 import './verdict-view.css';
-import type { VerdictRange } from '../core/verdict-range';
+import type { PriceSpan, VerdictRange } from '../core/verdict-range';
 import type { LeadTime, Location, PlannerSnapshot, Recommendation } from '../core/types';
 import {
   TALK_FIRST_LINE, VERDICT_CONFIRM_TITLE, VERDICT_PLAN_SUMMARY, VERDICT_SAVED_LINE,
@@ -28,14 +28,36 @@ export interface VerdictView {
 
 // DRAFT for Fred. Here, not in copy.ts, so the server code that imports copy.ts never reaches the
 // vendored pricing engine.
-/** "Your project would likely run $44,000 to $52,000.", "about $84,000" when the ends meet, or the call line. */
-export function rangeSentence(range: VerdictRange): string {
-  if (range.kind === 'unpriced') return "We'll confirm your price on a quick call.";
-  const figures = range.low === range.high
-    ? `about ${formatMoney(range.low)}`
-    : `${formatMoney(range.low)} to ${formatMoney(range.high)}`;
-  const sentence = `Your project would likely run ${figures}.`;
-  return range.zipKnown ? sentence : `${sentence} Add your ZIP for a closer number.`;
+export const PRICES_LEAD = 'Your project would likely run';
+export const PRICE_LABEL_PERMITTED = 'We handle permits';
+export const PRICE_LABEL_DIY = 'You handle permits';
+export const PRICES_NOTE = '"We handle permits" adds our $9,000 permit package (plans, city submission and project management) and any work the permit requires. Your exact price comes in your full quote.';
+export const PRICES_NO_ZIP = 'Add your ZIP for a closer number.';
+export const PRICES_UNPRICED = "We'll confirm your price on a quick call.";
+
+/** "about $39,000" when the span is one figure, else "$38,000 to $45,000". */
+export function priceFigure(span: PriceSpan): string {
+  return span.about !== null ? `about ${formatMoney(span.about)}` : `${formatMoney(span.low)} to ${formatMoney(span.high)}`;
+}
+
+/** The price block: the two prices side by side (one when the client cannot handle permits), or the call line. */
+export function pricesBlock(range: VerdictRange): HTMLElement {
+  const block = h('div', 'mo-verdict__range');
+  if (range.kind === 'unpriced') {
+    block.append(h('p', 'mo-verdict__range-lead', PRICES_UNPRICED));
+    return block;
+  }
+  const box = (label: string, span: PriceSpan): HTMLElement => {
+    const b = h('div', 'mo-verdict__price');
+    b.append(h('span', 'mo-verdict__price-label', label), h('strong', 'mo-verdict__price-figure', priceFigure(span)));
+    return b;
+  };
+  const boxes = h('div', 'mo-verdict__prices');
+  boxes.append(box(PRICE_LABEL_PERMITTED, range.permitted));
+  if (range.diy !== null) boxes.append(box(PRICE_LABEL_DIY, range.diy));
+  const note = range.zipKnown ? PRICES_NOTE : `${PRICES_NOTE} ${PRICES_NO_ZIP}`;
+  block.append(h('p', 'mo-verdict__range-lead', PRICES_LEAD), boxes, h('p', 'mo-verdict__range-note', note));
+  return block;
 }
 
 function h<K extends keyof HTMLElementTagNameMap>(
@@ -93,7 +115,7 @@ export function renderVerdict(el: HTMLElement, view: VerdictView): void {
     nodes.push(confirm);
   }
 
-  if (range !== null) nodes.push(h('p', 'mo-verdict__range', rangeSentence(range)));
+  if (range !== null) nodes.push(pricesBlock(range));
   if (saved) nodes.push(h('p', 'mo-verdict__saved', VERDICT_SAVED_LINE));
 
   const actions = h('div', 'mo-verdict__actions');

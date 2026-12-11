@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { verdictRange } from '../../src/assessment/core/verdict-range';
-import type { VerdictRange } from '../../src/assessment/core/verdict-range';
 import { handoffAnswers } from '../../src/assessment/core/handoff';
 import type { HandoffAnswers } from '../../src/assessment/core/handoff';
 import type { ModelId } from '../../src/assessment/core/types';
@@ -10,13 +9,27 @@ const A: HandoffAnswers = {
   clearance: 'yes', turns: 'no', power: null, distance: null, base: null,
 };
 
+const one = (n: number) => ({ low: n - (n % 1000 === 0 ? 0 : n % 1000), high: Math.ceil(n / 1000) * 1000 });
+
 describe('verdictRange', () => {
-  it('prices a DIY-qualifying Sixteen from DIY U1 to permitted R1', () => {
-    expect(verdictRange(A)).toEqual({ kind: 'range', low: 43000, high: 52000, zipKnown: true });
+  it('prices a DIY-qualifying Sixteen both ways: DIY U1 and permitted R1', () => {
+    // DIY: 33,900 pod + 1,500 shipping + 2,000 install + 4,945 gravel + 1,500 electrical = 43,845.
+    // Permitted: the same plus the 9,000 permit package and 5,000 interior finish = 57,845.
+    expect(verdictRange(A)).toEqual({
+      kind: 'prices', zipKnown: true,
+      permitted: { ...one(57845), about: 58000 },
+      diy: { ...one(43845), about: 44000 },
+    });
   });
 
-  it('prices both ends from the permitted branch when a half bath rules out DIY', () => {
-    expect(verdictRange({ ...A, extras: ['1/2 bath'] })).toEqual({ kind: 'range', low: 83000, high: 84000, zipKnown: true });
+  it('shows only the permitted price when a half bath rules out DIY', () => {
+    expect(verdictRange({ ...A, extras: ['1/2 bath'] }))
+      .toEqual({ kind: 'prices', zipKnown: true, permitted: { low: 80000, high: 81000, about: 81000 }, diy: null });
+  });
+
+  it('shows only the permitted price when only on-site assembly fits', () => {
+    expect(verdictRange({ ...A, turns: 'yes', power: 'yes', distance: 'no' }))
+      .toMatchObject({ kind: 'prices', permitted: { low: 66000, high: 67000 }, diy: null });
   });
 
   it('prices a Twelve with a shower the same as a Twelve with no bath, as the Permit Guide does', () => {
@@ -26,26 +39,32 @@ describe('verdictRange', () => {
   });
 
   it('uses the qty 1 permit amount once for the low and per pod for the high when qty is above 1', () => {
-    expect(verdictRange({ ...A, qty: 2 })).toEqual({ kind: 'range', low: 83000, high: 100000, zipKnown: true });
+    expect(verdictRange({ ...A, qty: 2 })).toMatchObject({ permitted: { low: 102000, high: 112000, about: null } });
   });
 
-  it('drops the gravel pad on level ground', () => {
-    expect(verdictRange({ ...A, base: 'ground' })).toEqual({ kind: 'range', low: 38000, high: 47000, zipKnown: true });
+  it('drops the gravel pad on level ground and on an existing base without a building permit', () => {
+    const expected = { kind: 'prices', zipKnown: true, permitted: { low: 52000, high: 53000, about: 53000 }, diy: { low: 38000, high: 39000, about: 39000 } };
+    expect(verdictRange({ ...A, base: 'ground' })).toEqual(expected);
+    expect(verdictRange({ ...A, base: 'existing' })).toEqual(expected);
   });
 
   it('keeps the slab on an existing base when a building permit applies', () => {
     expect(verdictRange({ ...A, extras: ['1/2 bath'], base: 'existing' }))
-      .toEqual({ kind: 'range', low: 83000, high: 84000, zipKnown: true });
+      .toMatchObject({ permitted: { low: 80000, high: 81000 }, diy: null });
   });
 
-  it('takes both answers for an unknown yes/no field', () => {
-    expect(verdictRange({ ...A, turns: null })).toEqual({ kind: 'range', low: 43000, high: 70000, zipKnown: true });
+  it('takes both answers for an unknown yes/no field, and shows low to high then', () => {
+    expect(verdictRange({ ...A, turns: null })).toEqual({
+      kind: 'prices', zipKnown: true,
+      permitted: { low: 57000, high: 67000, about: null },
+      diy: { low: 43000, high: 50000, about: null },
+    });
   });
 
-  it('rounds the low down and the high up to the $1,000, so the quote is never outside the range', () => {
-    // Unrounded, this Sixteen is $43,845 to $51,845 (and $83,723 with a half bath).
-    expect(verdictRange(A)).toMatchObject({ low: 43000, high: 52000 });
-    expect(verdictRange({ ...A, extras: ['1/2 bath'] })).toMatchObject({ low: 83000, high: 84000 });
+  it('a truck that can drive up keeps the kit price out of both prices', () => {
+    const h = handoffAnswers('sixteen', 1, { zip: '98103', inside: ['none'], truckAccess: 'yes' }, 'existing');
+    expect(h.turns).toBe('no');
+    expect(verdictRange(h)).toMatchObject({ permitted: { about: 53000 }, diy: { about: 39000 } });
   });
 
   it('is unpriced when the engine cannot price shipping to the ZIP', () => {
@@ -55,23 +74,32 @@ describe('verdictRange', () => {
 
   it('gives the nationwide spread when the ZIP is unknown', () => {
     const r = verdictRange({ ...A, zip: null });
-    if (r.kind !== 'range') throw new Error('expected a range');
+    if (r.kind !== 'prices' || r.diy === null) throw new Error('expected two prices');
     expect(r.zipKnown).toBe(false);
-    expect(r.low).toBeLessThanOrEqual(44000);
-    expect(r.high).toBeGreaterThanOrEqual(52000);
+    expect(r.permitted.low).toBeLessThanOrEqual(57000);
+    expect(r.permitted.high).toBeGreaterThanOrEqual(58000);
+    expect(r.diy.low).toBeLessThanOrEqual(43000);
   });
 
   it('matches the min and max over every ZIP3 when the ZIP is unknown', () => {
-    const sweep = (h: HandoffAnswers): VerdictRange => {
-      let low = Infinity;
-      let high = -Infinity;
+    type S = { low: number; high: number } | null;
+    const widen = (a: S, b: S): S => (b === null ? a : a === null ? { low: b.low, high: b.high } : { low: Math.min(a.low, b.low), high: Math.max(a.high, b.high) });
+    const bare = (s: { low: number; high: number } | null): S => (s === null ? null : { low: s.low, high: s.high });
+    const sweep = (h: HandoffAnswers) => {
+      let permitted: S = null;
+      let diy: S = null;
       for (let n = 0; n < 1000; n++) {
         const r = verdictRange({ ...h, zip: String(n).padStart(3, '0') + '01' });
-        if (r.kind !== 'range') continue;
-        low = Math.min(low, r.low);
-        high = Math.max(high, r.high);
+        if (r.kind !== 'prices') continue;
+        permitted = widen(permitted, r.permitted);
+        diy = widen(diy, r.diy);
       }
-      return { kind: 'range', low, high, zipKnown: false };
+      return { permitted, diy };
+    };
+    const ends = (h: HandoffAnswers) => {
+      const r = verdictRange(h);
+      if (r.kind !== 'prices') throw new Error('expected prices');
+      return { permitted: bare(r.permitted), diy: bare(r.diy) };
     };
     const crane = { clearance: 'yes', turns: 'yes', power: 'no', distance: 'no' } as const;
     const kit = { clearance: 'yes', turns: 'yes', power: 'yes', distance: 'no' } as const;
@@ -97,7 +125,7 @@ describe('verdictRange', () => {
     cases.push(['sixteen qty 3 crane, review case', {
       model: 'sixteen', qty: 3, zip: null, extras: [], base: null, ...crane,
     }]);
-    for (const [name, h] of cases) expect(verdictRange(h), name).toEqual(sweep(h));
+    for (const [name, h] of cases) expect(ends(h), name).toEqual(sweep(h));
   }, 60_000);
 
   it('is fast for the Station with every yes/no field and the ZIP unknown', () => {
@@ -108,7 +136,7 @@ describe('verdictRange', () => {
     const start = performance.now();
     const r = verdictRange(h);
     const ms = performance.now() - start;
-    expect(r.kind).toBe('range');
+    expect(r.kind).toBe('prices');
     expect(ms).toBeLessThan(200);
   });
 });

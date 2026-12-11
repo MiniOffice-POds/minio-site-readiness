@@ -1,12 +1,20 @@
-// The verdict screen's price range (spec 5.4): what the Permit Guide would quote for the same handoff
-// answers, priced with the Permit Guide's own result tree and engine (vendored, see vendor/).
+// The verdict screen's two prices (spec 5.4, Option B of 2026-12-11): what the Permit Guide would quote for
+// the same handoff answers if Mini·O handles permits (its permitted branch) and if the client does (its DIY
+// branch), priced with the Permit Guide's own result tree and engine (vendored, see vendor/).
 import { createPricing } from '../../../vendor/permit-guide-pricing.js';
 import type { QuoteLine } from '../../../vendor/permit-guide-pricing.js';
 import { resultFor } from '../../../vendor/permit-guide-result.js';
 import type { HandoffAnswers, YesNo } from './handoff';
 import type { ModelId } from './types';
 
-export type VerdictRange = { kind: 'range'; low: number; high: number; zipKnown: boolean } | { kind: 'unpriced' };
+/** One price, rounded outward to the $1,000. about: one figure to show when the rounded ends are at most
+ *  $1,000 apart (the unrounded middle, to the nearest $1,000), null to show low to high. */
+export interface PriceSpan { low: number; high: number; about: number | null }
+
+/** permitted: Mini·O handles permits. diy: the client does, null when no answer combination allows it. */
+export type VerdictRange =
+  | { kind: 'prices'; permitted: PriceSpan; diy: PriceSpan | null; zipKnown: boolean }
+  | { kind: 'unpriced' };
 
 export const MODEL_INPUTS: Record<ModelId, { model: 'Twelve' | 'Sixteen' | 'Station Pod'; sqft: number; width: number }> = {
   twelve: { model: 'Twelve', sqft: 96, width: 8 },
@@ -20,7 +28,7 @@ export const NATIONWIDE_ZIPS: Record<ModelId, string[]> = {
   sixteen: ['24001', '28801', '85601', '88001'],
   station: ['24001', '28801', '85601', '88001'],
 };
-export const NATIONWIDE_ZIPS_SOURCE = { commit: '9cfc860', date: '2026-12-10' };
+export const NATIONWIDE_ZIPS_SOURCE = { commit: '4ac19f6', date: '2026-12-11' };
 // END GENERATED
 
 const PERMIT_LABEL = 'Plans and permit approval';
@@ -68,10 +76,14 @@ function total(lines: QuoteLine[], permitUnit: () => number, qty: number): Span 
   return { low, high };
 }
 
-function rangeForZip(h: HandoffAnswers, zip: string): Span | null {
+const widen = (a: Span | null, b: Span): Span => (a === null ? b : { low: Math.min(a.low, b.low), high: Math.max(a.high, b.high) });
+
+type Spans = { permitted: Span; diy: Span | null };
+
+function spansForZip(h: HandoffAnswers, zip: string): Spans | null {
   const { sqft } = MODEL_INPUTS[h.model];
-  let low = Infinity;
-  let high = -Infinity;
+  let permittedSpan: Span | null = null;
+  let diySpan: Span | null = null;
   for (const combo of combos(h)) {
     const permitted = resultFor({ branch: 'permitted', sqft, extras: h.extras, ...combo });
     if (permitted === null) return null;
@@ -84,37 +96,48 @@ function rangeForZip(h: HandoffAnswers, zip: string): Span | null {
     };
     const p = total(quote(h, zip, 'permitted', permitted, h.qty), permitUnit, h.qty);
     if (p === null) return null;
-    let comboLow = p.low;
+    permittedSpan = widen(permittedSpan, p);
+    // null: this combination sends a DIY client to get permits (s-diy-permit), so it has no DIY price.
     const diy = resultFor({ branch: 'diy', sqft, extras: h.extras, ...combo });
     if (diy !== null) {
       const d = total(quote(h, zip, 'diy', diy, h.qty), permitUnit, h.qty);
       if (d === null) return null;
-      comboLow = d.low;
+      diySpan = widen(diySpan, d);
     }
-    low = Math.min(low, comboLow);
-    high = Math.max(high, p.high);
   }
-  return { low, high };
+  if (permittedSpan === null) throw new Error('verdictRange: no answer combinations');
+  return { permitted: permittedSpan, diy: diySpan };
 }
 
-// The low goes down and the high goes up to the $1,000, so the Permit Guide's quote is never outside the range.
+// The low goes down and the high goes up to the $1,000, so the Permit Guide's quote is never outside the span.
 const roundDown = (n: number): number => Math.floor(n / 1000) * 1000;
 const roundUp = (n: number): number => Math.ceil(n / 1000) * 1000;
 
+function priceSpan(s: Span): PriceSpan {
+  const low = roundDown(s.low);
+  const high = roundUp(s.high);
+  return { low, high, about: high - low <= 1000 ? Math.round((s.low + s.high) / 2000) * 1000 : null };
+}
+
+function prices(s: Spans, zipKnown: boolean): VerdictRange {
+  return { kind: 'prices', permitted: priceSpan(s.permitted), diy: s.diy === null ? null : priceSpan(s.diy), zipKnown };
+}
+
 export function verdictRange(h: HandoffAnswers): VerdictRange {
   if (h.zip !== null) {
-    const r = rangeForZip(h, h.zip);
-    return r === null ? { kind: 'unpriced' } : { kind: 'range', low: roundDown(r.low), high: roundUp(r.high), zipKnown: true };
+    const s = spansForZip(h, h.zip);
+    return s === null ? { kind: 'unpriced' } : prices(s, true);
   }
   const zips = NATIONWIDE_ZIPS[h.model];
   if (zips.length === 0) throw new Error(`verdictRange: NATIONWIDE_ZIPS has no ZIPs for ${h.model}`);
-  let low = Infinity;
-  let high = -Infinity;
+  let permitted: Span | null = null;
+  let diy: Span | null = null;
   for (const zip of zips) {
-    const r = rangeForZip(h, zip);
-    if (r === null) return { kind: 'unpriced' };
-    low = Math.min(low, r.low);
-    high = Math.max(high, r.high);
+    const s = spansForZip(h, zip);
+    if (s === null) return { kind: 'unpriced' };
+    permitted = widen(permitted, s.permitted);
+    if (s.diy !== null) diy = widen(diy, s.diy);
   }
-  return { kind: 'range', low: roundDown(low), high: roundUp(high), zipKnown: false };
+  if (permitted === null) throw new Error('verdictRange: no ZIPs priced');
+  return prices({ permitted, diy }, false);
 }

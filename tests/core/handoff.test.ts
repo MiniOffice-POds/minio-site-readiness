@@ -132,8 +132,9 @@ describe('handoffUrl', () => {
       expect(turns({ truckAccess: 'no', turn: 'tight', removable: 'unsure' })).toBeNull();
       expect(turns({ truckAccess: 'no' })).toBeNull();
     });
-    it('is left out when the question was not asked', () => {
-      expect(turns({ truckAccess: 'yes', turn: 'roomy' })).toBeNull();
+    it('is no when a truck can drive up to the spot (the turn question is skipped then)', () => {
+      expect(turns({ truckAccess: 'yes' })).toBe('no');
+      expect(turns({ truckAccess: 'yes', turn: 'tight', removable: 'no' })).toBe('no');
     });
   });
 
