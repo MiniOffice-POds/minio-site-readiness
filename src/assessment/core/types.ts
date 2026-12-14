@@ -13,7 +13,8 @@ export interface PlannerSnapshot {
   /** How many pods, an integer from 1 to 10. */
   qty: number;
 }
-export type InsideItem = 'half' | 'shower' | 'kitchenette' | 'none' | 'unsure';
+/** 'kitchenette' has a sink (plumbing); 'dryKitchenette' has no sink, so no plumbing. */
+export type InsideItem = 'half' | 'shower' | 'kitchenette' | 'dryKitchenette' | 'none' | 'unsure';
 export type Band = 'lt25' | '25to50' | '50to100' | 'gt100' | 'unsure';
 export interface Answers {
   budget?: 'yes' | 'stretch' | 'over' | 'unsure';
@@ -36,7 +37,7 @@ export interface Answers {
   existingBase?: 'slab' | 'gravel' | 'deck' | 'none' | 'unsure';
   groundFlat?: 'flat' | 'steep' | 'unsure';
   surface?: 'grass' | 'dirt' | 'other' | 'unsure';
-  /** What the pod will have inside. A set of ticks: 'half' and 'shower' never both; 'none' and 'unsure' stand alone. */
+  /** What the pod will have inside. A set of ticks: 'half' and 'shower' never both, nor the two kitchenettes; 'none' and 'unsure' stand alone. */
   inside?: InsideItem[];
   panelDistance?: Band;
   panelRoute?: 'soft' | 'hard' | 'both' | 'unsure';
@@ -47,12 +48,13 @@ export type BaseKind = 'gravel' | 'existing' | 'raised' | 'ground';
 export type ReasonCode = 'truckNo' | 'pathNarrow' | 'pathTurn' | 'overheadLow' | 'pathSteep'
   | 'powerLines' | 'tooFar' | 'noKitAccess' | 'existingBase' | 'steepGround' | 'surfaceGround';
 export type ToCheckCode = QuestionId | 'timing' | 'baseSlab' | 'baseGravel' | 'baseDeck';
-export type NoteCode = 'softGround' | 'twelveHalfBathOnly' | 'kitUnloading' | 'clearance' | 'timing';
+export type NoteCode = 'softGround' | 'twelveHalfBathOnly' | 'dryKitchenette' | 'kitUnloading' | 'clearance' | 'timing';
 export interface Recommendation {
   model: ModelId; method: Method; craneFrom: 3000 | 4000 | null; base: BaseKind;
   methodReason: ReasonCode | null; baseReason: ReasonCode | null;
-  bathroom: 'none' | 'half' | 'shower'; kitchenette: boolean;
-  /** Power: 30A by default, 50A with a bathroom or kitchenette, and when the client is not sure. */
+  /** kitchenette: with a sink. dryKitchenette: without a sink, no plumbing. Never both. */
+  bathroom: 'none' | 'half' | 'shower'; kitchenette: boolean; dryKitchenette: boolean;
+  /** Power: 30A by default, 50A with a bathroom or a kitchenette with a sink, and when the client is not sure. */
   amps: 30 | 50; door: 'standard' | 'flipped';
   ramps: boolean; takeDown: 'fence' | 'other' | null; hardSurface: boolean;
   toCheck: ToCheckCode[]; notes: NoteCode[];

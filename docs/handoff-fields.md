@@ -29,7 +29,7 @@ Built by `handoffAnswers()` (the answers) and `handoffUrl()` (the link) in `src/
 | `distance` | `yes`, `no` | when answered | Skips "More than 150 ft from the street?" |
 | `base` | `existing`, `ground` | only for an existing base or level ground | Drops the foundation (no base charge) unless a building permit applies, in which case the slab stays |
 
-Assessment inside answers map to `extras`: half bath is `1/2 bath`, bath with shower is `3/4 bath` (left out for the Twelve, as above), kitchenette is `Kitchenette`. "None of these" and "Not sure" send nothing. A Twelve with a shower therefore sends no bath, and the verdict range prices it the same way the Permit Guide does.
+Assessment inside answers map to `extras`: half bath is `1/2 bath`, bath with shower is `3/4 bath` (left out for the Twelve, as above), kitchenette with a sink is `Kitchenette`, kitchenette without a sink is `Dry kitchenette`. "None of these" and "Not sure" send nothing. A Twelve with a shower therefore sends no bath, and the verdict range prices it the same way the Permit Guide does.
 
 ### clearance
 

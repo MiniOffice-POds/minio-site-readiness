@@ -11,7 +11,7 @@ const snapshot: PlannerSnapshot = {
 function rec(overrides: Partial<Recommendation> = {}): Recommendation {
   return {
     model: 'sixteen', method: 'tiltTrailer', craneFrom: null, base: 'gravel',
-    methodReason: null, baseReason: null, bathroom: 'none', kitchenette: false, amps: 30, door: 'standard',
+    methodReason: null, baseReason: null, bathroom: 'none', kitchenette: false, dryKitchenette: false, amps: 30, door: 'standard',
     ramps: false, takeDown: null, hardSurface: false, toCheck: [], notes: [], ...overrides,
   };
 }

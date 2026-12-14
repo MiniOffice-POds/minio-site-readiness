@@ -49,6 +49,8 @@ describe('handoffUrl', () => {
       expect(params({ inside: ['kitchenette'] }).get('extras')).toBe('Kitchenette');
       expect(params({ inside: ['kitchenette', 'shower'] }).get('extras')).toBe('3/4 bath,Kitchenette');
       expect(params({ inside: ['half', 'kitchenette'] }).get('extras')).toBe('1/2 bath,Kitchenette');
+      expect(params({ inside: ['dryKitchenette'] }).get('extras')).toBe('Dry kitchenette');
+      expect(params({ inside: ['half', 'dryKitchenette'] }).get('extras')).toBe('1/2 bath,Dry kitchenette');
     });
     it('never sends 3/4 bath for the Twelve, which the Permit Guide does not offer it on', () => {
       expect(params({ inside: ['shower'] }, 'twelve').has('extras')).toBe(false);
@@ -62,17 +64,19 @@ describe('handoffUrl', () => {
       // prepExtras (lines 337-343) hides "3/4 bath" unless the pod is over 120 sq ft, and the prefill
       // (lines 456-462) skips a hidden box. "1/2 bath" and "Kitchenette" always show. The two baths
       // are one group (lines 344-347): ticking one clears the other, so both can never stay ticked.
+      // Since 83d41b2 the two kitchenettes are a group too, and "Dry kitchenette" always shows.
       const guideShows = (model: ModelId, extra: string): boolean =>
-        extra === '3/4 bath' ? MODEL_INPUTS[model].sqft > 120 : extra === '1/2 bath' || extra === 'Kitchenette';
+        extra === '3/4 bath' ? MODEL_INPUTS[model].sqft > 120 : ['1/2 bath', 'Kitchenette', 'Dry kitchenette'].includes(extra);
       const baths: InsideItem[][] = [[], ['half'], ['shower']];
       const insides: InsideItem[][] = [['none'], ['unsure'], []];
-      for (const bath of baths) for (const kit of [[], ['kitchenette']] as InsideItem[][]) insides.push([...bath, ...kit]);
+      for (const bath of baths) for (const kit of [[], ['kitchenette'], ['dryKitchenette']] as InsideItem[][]) insides.push([...bath, ...kit]);
       for (const model of ['twelve', 'sixteen', 'station'] as ModelId[]) {
         for (const inside of insides) {
           const sent = handoffAnswers(model, 1, { inside }, 'gravel').extras;
           const name = `${model} ${inside.join('+') || '(empty)'}`;
           for (const extra of sent) expect(guideShows(model, extra), `${name}: ${extra}`).toBe(true);
           expect(sent.filter((e) => e.includes('bath')).length, name).toBeLessThanOrEqual(1);
+          expect(sent.filter((e) => e.includes('itchenette')).length, name).toBeLessThanOrEqual(1);
         }
       }
     });

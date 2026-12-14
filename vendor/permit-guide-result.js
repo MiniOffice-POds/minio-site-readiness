@@ -1,8 +1,8 @@
-// Vendored from github.com/fedserrano96-ai/minio-quoting-tool, commit 9cfc860 (result.js). Do not edit.
+// Vendored from github.com/fedserrano96-ai/minio-quoting-tool, commit 83d41b2 (result.js). Do not edit.
 /* The guide's result tree as a pure function, so the Readiness Assessment can price exactly what the guide quotes.
    It mirrors three things in this repo, and a change to any of them must change both sides:
    - index.html's permitted tree (s-q-clearance .. s-q-distance-b, the data-result attributes),
-   - app.js check-next's big-pod rule (over 200 sq ft goes to on-site assembly, R0),
+   - app.js check-next's on-site rules (plumbing at any size, or over 200 sq ft, goes to on-site assembly, R0),
    - app.js evaluate() (DIY: fits / turns / power / far / heavy over 250 sq ft).
    The trailer (T1) is a client choice the assessment never makes, so it is never returned.
    Returns 'R0'..'R7' or 'U1'/'U2', or null when the DIY branch would send the client to s-diy-permit (no DIY price). */
@@ -21,6 +21,8 @@ function resultFor(input) {
   var fits = i.clearance === 'yes', turns = i.turns === 'yes', power = i.power === 'yes', far = i.distance === 'yes';
 
   if (i.branch === 'permitted') {
+    // A bath or a kitchenette with a sink: flat pack kit, assembled on site, building permit (Fred, 2026-12-14).
+    if (extras.some(function (x) { return PLUMBING.indexOf(x) !== -1; })) return 'R0';
     if (i.sqft > 200) return 'R0';
     if (fits) {
       if (!turns) return 'R1';

@@ -159,6 +159,9 @@ export function noteText(code: NoteCode, lead?: LeadTime): string {
       return 'Soft ground can get marked by the delivery. Stop watering the area a week before.';
     case 'twelveHalfBathOnly':
       return 'The Twelve fits a half bath only.';
+    // DRAFT for Fred
+    case 'dryKitchenette':
+      return "A kitchenette's sink needs plumbing, which means a building permit. A dry kitchenette (no sink) needs only an outlet, so it avoids both.";
     case 'kitUnloading':
       return "Unloading isn't included in shipping, so you or your contractor unload the kit. It also needs dry storage while it waits for assembly.";
     case 'clearance':
@@ -187,9 +190,9 @@ export const STARTS_AT: Record<ModelId, number> = { twelve: 28450, sixteen: 3390
  * tests/core/typical-price.test.ts recomputes these from the vendored engine, so a price change fails it.
  */
 export const TYPICAL: Record<ModelId, { permitted: number; diy: number | null }> = {
-  twelve: { permitted: 53000, diy: 39000 },
-  sixteen: { permitted: 60000, diy: 46000 },
-  station: { permitted: 104000, diy: 76000 },
+  twelve: { permitted: 46000, diy: 39000 },
+  sixteen: { permitted: 52000, diy: 46000 },
+  station: { permitted: 107000, diy: 76000 },
 };
 
 function checkQty(qty: number): void {

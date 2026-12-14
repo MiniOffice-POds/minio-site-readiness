@@ -11,7 +11,7 @@ describe('recommend', () => {
   it('starting card is tilt trailer and gravel', () => {
     expect(recommend(snapshot, {})).toEqual({
       model: 'sixteen', method: 'tiltTrailer', craneFrom: null, base: 'gravel',
-      methodReason: null, baseReason: null, bathroom: 'none', kitchenette: false, amps: 30, door: 'standard',
+      methodReason: null, baseReason: null, bathroom: 'none', kitchenette: false, dryKitchenette: false, amps: 30, door: 'standard',
       ramps: false, takeDown: null, hardSurface: false, toCheck: [], notes: [],
     });
   });
@@ -335,6 +335,20 @@ describe('when and other quotes', () => {
       expect(recommend(snapshot, { inside: ['half'] }).bathroom).toBe('half');
       expect(recommend(snapshot, { inside: ['shower', 'kitchenette'] }).bathroom).toBe('shower');
       expect(recommend(snapshot, { inside: ['none'] }).kitchenette).toBe(false);
+    });
+    it('a dry kitchenette has no sink: 30A, no plumbing step, no swap note', () => {
+      const r = recommend(snapshot, { inside: ['dryKitchenette'] });
+      expect(r).toMatchObject({ dryKitchenette: true, kitchenette: false, bathroom: 'none', amps: 30 });
+      expect(planSteps(r, null).some((s) => s.id === 'water')).toBe(false);
+      expect(r.notes).not.toContain('dryKitchenette');
+    });
+    it('a kitchenette with a sink and no bath suggests the dry kitchenette; with a bath it does not', () => {
+      expect(recommend(snapshot, { inside: ['kitchenette'] }).notes).toContain('dryKitchenette');
+      expect(recommend(snapshot, { inside: ['half', 'kitchenette'] }).notes).not.toContain('dryKitchenette');
+      expect(recommend(snapshot, { inside: ['half', 'dryKitchenette'] }).amps).toBe(50);
+    });
+    it('both kitchenettes at once is an error', () => {
+      expect(() => recommend(snapshot, { inside: ['kitchenette', 'dryKitchenette'] })).toThrow(/both/);
     });
     it('both bathroom answers at once is an error', () => {
       expect(() => recommend(snapshot, { inside: ['half', 'shower'] })).toThrow(/both/);

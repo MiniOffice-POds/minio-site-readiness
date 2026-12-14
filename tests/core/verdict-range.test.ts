@@ -14,22 +14,22 @@ const one = (n: number) => ({ low: n - (n % 1000 === 0 ? 0 : n % 1000), high: Ma
 describe('verdictRange', () => {
   it('prices a DIY-qualifying Sixteen both ways: DIY U1 and permitted R1', () => {
     // DIY: 33,900 pod + 1,500 shipping + 2,000 install + 4,945 gravel + 1,500 electrical = 43,845.
-    // Permitted: the same plus the 9,000 permit package and 5,000 interior finish = 57,845.
+    // Permitted: the same plus the 1,500 electrical permit package and 5,000 interior finish = 50,345.
     expect(verdictRange(A)).toEqual({
       kind: 'prices', zipKnown: true,
-      permitted: { ...one(57845), about: 58000 },
+      permitted: { ...one(50345), about: 50000 },
       diy: { ...one(43845), about: 44000 },
     });
   });
 
-  it('shows only the permitted price when a half bath rules out DIY', () => {
+  it('shows only the permitted price when a half bath rules out DIY; the bath builds on site (kit, R0)', () => {
     expect(verdictRange({ ...A, extras: ['1/2 bath'] }))
-      .toEqual({ kind: 'prices', zipKnown: true, permitted: { low: 80000, high: 81000, about: 81000 }, diy: null });
+      .toEqual({ kind: 'prices', zipKnown: true, permitted: { low: 84000, high: 85000, about: 84000 }, diy: null });
   });
 
   it('shows only the permitted price when only on-site assembly fits', () => {
     expect(verdictRange({ ...A, turns: 'yes', power: 'yes', distance: 'no' }))
-      .toMatchObject({ kind: 'prices', permitted: { low: 66000, high: 67000 }, diy: null });
+      .toMatchObject({ kind: 'prices', permitted: { low: 69000, high: 70000 }, diy: null });
   });
 
   it('prices a Twelve with a shower the same as a Twelve with no bath, as the Permit Guide does', () => {
@@ -39,24 +39,24 @@ describe('verdictRange', () => {
   });
 
   it('uses the qty 1 permit amount once for the low and per pod for the high when qty is above 1', () => {
-    expect(verdictRange({ ...A, qty: 2 })).toMatchObject({ permitted: { low: 102000, high: 112000, about: null } });
+    expect(verdictRange({ ...A, qty: 2 })).toMatchObject({ permitted: { low: 95000, high: 97000, about: null } });
   });
 
   it('drops the gravel pad on level ground and on an existing base without a building permit', () => {
-    const expected = { kind: 'prices', zipKnown: true, permitted: { low: 52000, high: 53000, about: 53000 }, diy: { low: 38000, high: 39000, about: 39000 } };
+    const expected = { kind: 'prices', zipKnown: true, permitted: { low: 45000, high: 46000, about: 45000 }, diy: { low: 38000, high: 39000, about: 39000 } };
     expect(verdictRange({ ...A, base: 'ground' })).toEqual(expected);
     expect(verdictRange({ ...A, base: 'existing' })).toEqual(expected);
   });
 
   it('keeps the slab on an existing base when a building permit applies', () => {
     expect(verdictRange({ ...A, extras: ['1/2 bath'], base: 'existing' }))
-      .toMatchObject({ permitted: { low: 80000, high: 81000 }, diy: null });
+      .toMatchObject({ permitted: { low: 84000, high: 85000 }, diy: null });
   });
 
   it('takes both answers for an unknown yes/no field, and shows low to high then', () => {
     expect(verdictRange({ ...A, turns: null })).toEqual({
       kind: 'prices', zipKnown: true,
-      permitted: { low: 57000, high: 67000, about: null },
+      permitted: { low: 50000, high: 70000, about: null },
       diy: { low: 43000, high: 50000, about: null },
     });
   });
@@ -64,7 +64,7 @@ describe('verdictRange', () => {
   it('a truck that can drive up keeps the kit price out of both prices', () => {
     const h = handoffAnswers('sixteen', 1, { zip: '98103', inside: ['none'], truckAccess: 'yes' }, 'existing');
     expect(h.turns).toBe('no');
-    expect(verdictRange(h)).toMatchObject({ permitted: { about: 53000 }, diy: { about: 39000 } });
+    expect(verdictRange(h)).toMatchObject({ permitted: { about: 45000 }, diy: { about: 39000 } });
   });
 
   it('is unpriced when the engine cannot price shipping to the ZIP', () => {
@@ -76,8 +76,8 @@ describe('verdictRange', () => {
     const r = verdictRange({ ...A, zip: null });
     if (r.kind !== 'prices' || r.diy === null) throw new Error('expected two prices');
     expect(r.zipKnown).toBe(false);
-    expect(r.permitted.low).toBeLessThanOrEqual(57000);
-    expect(r.permitted.high).toBeGreaterThanOrEqual(58000);
+    expect(r.permitted.low).toBeLessThanOrEqual(50000);
+    expect(r.permitted.high).toBeGreaterThanOrEqual(51000);
     expect(r.diy.low).toBeLessThanOrEqual(43000);
   });
 

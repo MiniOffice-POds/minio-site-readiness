@@ -85,8 +85,13 @@ export function recommend(snapshot: PlannerSnapshot, answers: Answers, modelOver
   if (inside.includes('half') && inside.includes('shower')) {
     throw new Error('recommend: "inside" has both a half bath and a bath with a shower');
   }
+  if (inside.includes('kitchenette') && inside.includes('dryKitchenette')) {
+    throw new Error('recommend: "inside" has both a kitchenette with a sink and a dry kitchenette');
+  }
   const bathroom = inside.includes('shower') ? 'shower' : inside.includes('half') ? 'half' : 'none';
   const kitchenette = inside.includes('kitchenette');
+  // No sink, so no plumbing: it does not raise the power or call for a plumber (Fred, 2026-12-14).
+  const dryKitchenette = inside.includes('dryKitchenette');
   // A 30A hookup that turns out too small is the costlier mistake, so "not sure" counts as 50A.
   const amps = bathroom !== 'none' || kitchenette || inside.includes('unsure') ? 50 : 30;
   // Only when the question is still asked: a stale fence answer must not survive a change to a wide path.
@@ -113,12 +118,14 @@ export function recommend(snapshot: PlannerSnapshot, answers: Answers, modelOver
   const notes: NoteCode[] = [];
   if (visible.includes('pathGround') && answers.pathGround === 'soft') notes.push('softGround');
   if (model === 'twelve' && bathroom === 'shower') notes.push('twelveHalfBathOnly');
+  // The kitchenette's sink is the only plumbing: the dry kitchenette avoids it and the building permit it brings.
+  if (kitchenette && bathroom === 'none') notes.push('dryKitchenette');
   if (method === 'kit') notes.push('kitUnloading');
   if (minClearance({ ...snapshot, model }) < 3) notes.push('clearance');
   if (answers.when === 'asap') notes.push('timing');
 
   return {
-    model, method, craneFrom, base, methodReason, baseReason, bathroom, kitchenette, amps, door: 'standard',
+    model, method, craneFrom, base, methodReason, baseReason, bathroom, kitchenette, dryKitchenette, amps, door: 'standard',
     ramps, takeDown, hardSurface, toCheck, notes,
   };
 }
