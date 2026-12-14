@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   NO_ZIP_TEXT, REP_LIST_TITLE, coverageText, headline, noteText, reasonText, toCheckText,
-  AVERAGE, STARTS_AT, averageLine, startsAtLine,
+  STARTS_AT, TYPICAL, averageLine, startsAtLine,
 } from '../../src/assessment/ui/copy';
 import { createPricing } from '../../vendor/permit-guide-pricing.js';
 import { MODEL_INPUTS } from '../../src/assessment/core/verdict-range';
@@ -73,13 +73,15 @@ describe('the timing note and the when and quote rep lines', () => {
 });
 
 describe('the opening price lines and the budget check', () => {
-  it('one pod: what it starts at and what most projects average', () => {
+  it('one pod: what it starts at and what most projects run, with and without permits', () => {
     expect(startsAtLine('sixteen', 1)).toBe('The Sixteen starts at $33,900.');
-    expect(averageLine('sixteen', 1)).toBe('Most Sixteen projects average around $49,000, delivered and set up.');
+    expect(averageLine('sixteen', 1)).toBe("Most Sixteen projects run around $60,000 if the pod needs permits and we handle them, or $46,000 if the permit package isn't purchased or needed.");
+    expect(averageLine('station', 1)).toBe("Most Station projects run around $104,000 if the pod needs permits and we handle them, or $76,000 if the permit package isn't purchased or needed.");
   });
   it('several pods: both figures times the pod count', () => {
     expect(startsAtLine('sixteen', 2)).toBe('2 Sixteens start at $67,800.');
-    expect(averageLine('sixteen', 2)).toBe('For 2 pods, that is around $98,000, delivered and set up.');
+    expect(averageLine('sixteen', 2)).toBe('For 2 pods, that is around $120,000 with our permit package, or $92,000 without it.');
+    expect(averageLine('station', 2)).toBe('For 2 pods, that is around $208,000 with our permit package, or $152,000 without it.');
     expect(startsAtLine('station', 3)).toBe('3 Stations start at $184,500.');
   });
   it('raises an error for a pod count that is not a whole number from 1', () => {
@@ -88,8 +90,11 @@ describe('the opening price lines and the budget check', () => {
       expect(() => averageLine('twelve', qty), String(qty)).toThrow();
     }
   });
-  it('the averages are the ClickUp figures', () => {
-    expect(AVERAGE).toEqual({ twelve: 36000, sixteen: 49000, station: 83000 });
+  it('the opening lines have no em dash', () => {
+    for (const m of ['twelve', 'sixteen', 'station'] as ModelId[]) expect(averageLine(m, 1)).not.toContain('\u2014');
+  });
+  it('every model has a price with and without the permit package', () => {
+    for (const m of ['twelve', 'sixteen', 'station'] as ModelId[]) expect(TYPICAL[m].diy, m).not.toBeNull();
   });
   it('STARTS_AT matches the pod line of the vendored Permit Guide engine', () => {
     for (const m of Object.keys(MODEL_INPUTS) as ModelId[]) {
