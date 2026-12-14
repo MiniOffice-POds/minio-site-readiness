@@ -31,7 +31,7 @@ export interface VerdictView {
 export const PRICES_LEAD = 'Your project would likely run';
 export const PRICE_LABEL_PERMITTED = 'We handle permits';
 export const PRICE_LABEL_DIY = 'You handle permits';
-export const PRICES_NOTE = '"We handle permits" adds our $9,000 permit package (plans, city submission and project management) and any work the permit requires. Your exact price comes in your full quote.';
+export const PRICES_NOTE = '"We handle permits" adds our permit package (plans, city submission and project management: $1,500 for an electrical permit, $11,920 for a building permit) and any work the permit requires. Your exact price comes in your full quote.';
 export const PRICES_NO_ZIP = 'Add your ZIP for a closer number.';
 export const PRICES_UNPRICED = "We'll confirm your price on a quick call.";
 

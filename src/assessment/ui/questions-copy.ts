@@ -136,11 +136,12 @@ export function questionCopy(id: QuestionId, model: ModelId): QuestionCopy {
         options: [
           { value: 'half', label: 'A half bath (toilet and sink)' },
           { value: 'shower', label: 'A bath with a shower' },
-          { value: 'kitchenette', label: 'A kitchenette' },
+          { value: 'kitchenette', label: 'A kitchenette with a sink' },
+          { value: 'dryKitchenette', label: 'A kitchenette without a sink' },
           { value: 'none', label: 'None of these' },
           NOT_SURE,
         ],
-        help: 'Pick everything that applies. A half bath has a toilet and a sink. The other choice adds a shower, so you can pick one or the other. A licensed plumber connects a bathroom to water and sewer. A kitchenette is a small kitchen area.',
+        help: 'Pick everything that applies. A half bath has a toilet and a sink. The other choice adds a shower, so you can pick one or the other. A licensed plumber connects a bathroom to water and sewer. A kitchenette is a small kitchen area. With a sink it needs plumbing too. Without a sink (cabinets, a microwave and a fridge) it only needs an outlet, and you can pick one or the other.',
         steps: [
           'Look at the half bath in the drawing: a toilet and a sink.',
           'Look at the bath with a shower, which adds a shower stall.',

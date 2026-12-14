@@ -28,7 +28,7 @@ export const NATIONWIDE_ZIPS: Record<ModelId, string[]> = {
   sixteen: ['24001', '28801', '85601', '88001'],
   station: ['24001', '28801', '85601', '88001'],
 };
-export const NATIONWIDE_ZIPS_SOURCE = { commit: '4ac19f6', date: '2026-12-11' };
+export const NATIONWIDE_ZIPS_SOURCE = { commit: '83d41b2', date: '2026-12-14' };
 // END GENERATED
 
 const PERMIT_LABEL = 'Plans and permit approval';

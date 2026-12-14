@@ -1,4 +1,4 @@
-// Vendored from github.com/fedserrano96-ai/minio-quoting-tool, commit 4ac19f6 (pricing.js). Do not edit.
+// Vendored from github.com/fedserrano96-ai/minio-quoting-tool, commit 83d41b2 (pricing.js). Do not edit.
 /* Mini·O Permit Guide pricing engine.
    Chris's pricing logic, moved here unchanged so the page and the server (/api/quote) compute the same quote.
    Only additions: the factory wrapper, podName() for display names, and line metadata (kind/unit/qty) for PandaDoc. */
@@ -62,7 +62,7 @@ function createPricing(answers, chosen) {
   const PRICE = {
     prebuilt: { 'Twelve': 28450, 'Sixteen': 33900, 'Station Pod': 61500 },
     kit:      { 'Twelve': 26450, 'Sixteen': 29900, 'Station Pod': 55500 },
-    extras:   { '1/2 bath': 7000, '3/4 bath': 11000, 'Kitchenette': 5500, 'AC': 2500, 'Sky window': 1650, 'Solar setup': 7000, 'Trailer': { 'Twelve': 7000, 'Sixteen': 8000, 'Station Pod': 12500 } },
+    extras:   { '1/2 bath': 7000, '3/4 bath': 11000, 'Kitchenette': 5500, 'Dry kitchenette': 2000, 'AC': 2500, 'Sky window': 1650, 'Solar setup': 7000, 'Trailer': { 'Twelve': 7000, 'Sixteen': 8000, 'Station Pod': 12500 } },
   };
   // Custom Sizes sheet. Pod price = 2 x MAX(bottom-up formula, Chad's $/sf rule) + doors and windows. Extras priced separately.
   const CS = { fixed: 3500, sfRate: 33, lfRate: 170, refH: 9.5, smallSf: 100, smallFee: 700, bigSf: 250, bigFee: 1200, longFt: 20, longFee: 1500,
@@ -88,7 +88,8 @@ function createPricing(answers, chosen) {
     return '';
   }
   const KIT_RESULTS = ['R0', 'R2', 'R3', 'R5', 'R6'];           // on-site assembly ships and sells as a kit
-  // Building permit (not just electrical): on-site assembly, or any pod with a bath or kitchenette, even when it is delivered prebuilt (Fred, 2026-12-08).
+  // Building permit (not just electrical): on-site assembly, or any pod with a bath or kitchenette with a sink. Since 2026-12-14 the guide sends
+  // every permitted pod with plumbing to R0 (kit, on-site), so the plumbing check here is a backstop. A dry kitchenette is not plumbing.
   function hasBuildingPermit() {
     return answers.branch === 'permitted' && answers.result !== 'T1'
       && (KIT_RESULTS.includes(answers.result) || answers.extras.some(x => PLUMBING.includes(x)));
@@ -145,7 +146,7 @@ function createPricing(answers, chosen) {
   }
   // Site work (Red Glove sheet, CA prices used nationwide): concrete slab with a building permit, gravel pad otherwise; electrical hookup always (30A, or 50A with a bath or kitchenette).
   const SITE = { slab: { 'Twelve': 7820, 'Sixteen': 12903, 'Station Pod': 18975 }, gravel: { 'Twelve': 3450, 'Sixteen': 4945, 'Station Pod': 6900 },
-                 slabPerSf: 81, gravelPerSf: 31, electrical: 1500, plumbing: 8000, permitPackage: 9000, closeUp: 5000 };
+                 slabPerSf: 81, gravelPerSf: 31, electrical: 1500, plumbing: 8000, permitElectrical: 1500, permitBuilding: 11920, closeUp: 5000 };
   function siteWorkLines() {
     const out = [], n = answers.qty || 1, each = n > 1 ? ' \u00b7 ' + n + ' units' : '';
     const permitted = answers.branch === 'permitted' && answers.result !== 'T1';
@@ -164,8 +165,9 @@ function createPricing(answers, chosen) {
     if (permitted) {
       const full = hasBuildingPermit();   // building permit vs electrical permit only
       const local = localRequirement();
-      // Fred, 2026-12-11: one $9,000 permit package for every permitted pod (permit package and project management fee). Everything else is on top.
-      const unit = SITE.permitPackage + (local ? local.amount : 0);
+      // Fred, 2026-12-14: permit package (permit package generation and project management) is $1,500 for an electrical permit
+      // and $11,920 for a building permit (Chris's original price). Interior finish, foundation, hookups, local requirements and city fees stay on top.
+      const unit = (full ? SITE.permitBuilding : SITE.permitElectrical) + (local ? local.amount : 0);
       const sub = (full ? 'Building permit: ' : 'Electrical permit: ') + 'permit package and project management. Plans, city submission, revisions, and any changes the city requires on your pod, until the permit is issued' + (local ? '. Includes ' + local.note.toLowerCase() + ' required where you live' : '');
       if (n === 1) out.push({ label: 'Plans and permit approval', sub, amount: unit });
       else out.push({ label: 'Plans and permit approval', sub: 'Multi-unit project, quoted after we talk to your city. Usually between ' + money(unit) + ' and ' + money(unit * n) + ' for ' + n + ' pods.', amount: TBQ });
@@ -183,11 +185,12 @@ function createPricing(answers, chosen) {
   }
   // ---------- Lead time ----------
   // "Lead Times" tab of the Shipping/Installation/Lead time sheet (Dec 2026). Base weeks by build and factory (WA = Genesis, TN = Elite),
-  // plus an extras adjustment from the complexity score (bath 2, kitchenette 1, solar 1). Lead time counts from payment received.
+  // plus an extras adjustment from the complexity score (bath 2, kitchenette 1, dry kitchenette 1, solar 1). Lead time counts from payment received.
+  // Custom sizes are always 9+ weeks, prebuilt or kit (Fred, 2026-12-14).
   const LEAD = { prebuilt: { 'Twelve': [5, 6], 'Sixteen': [5, 6], 'Station Pod': [6, 7], custom: [6, 7] },
                  kit:      { 'Twelve': [4, 5], 'Sixteen': [4, 5], 'Station Pod': [4, 5], custom: [5, 5] } };
   function leadAdjust(extras) {
-    const score = extras.reduce((a, x) => a + (x.includes('bath') ? 2 : x === 'Kitchenette' || x === 'Solar setup' ? 1 : 0), 0);
+    const score = extras.reduce((a, x) => a + (x.includes('bath') ? 2 : x === 'Kitchenette' || x === 'Dry kitchenette' || x === 'Solar setup' ? 1 : 0), 0);
     const trailer = extras.includes('Trailer');
     const step = score <= 1 ? 0 : score <= 3 ? 1 : score <= 5 ? 2 : 3;
     return (trailer ? [0.5, 1, 2, 2.5] : [0, 1, 1.5, 2])[step];
@@ -200,6 +203,7 @@ function createPricing(answers, chosen) {
   function leadTime(cfg) {
     cfg = cfg || {};
     const model = cfg.model || answers.model, extras = cfg.extras || answers.extras || [], build = cfg.build || buildOf();
+    if (!POD_NAMES[model]) return { weeks: 9, option: '9+ Weeks', text: '9+ weeks' };
     const base = LEAD[build][model] || LEAD[build].custom;
     const row = MILES[(answers.zip || '').slice(0, 3)];
     const adj = leadAdjust(extras);

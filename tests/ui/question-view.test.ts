@@ -235,7 +235,7 @@ describe('budget question', () => {
   it('shows what the pod starts at and what most projects average, above "Still interested?"', () => {
     const el = budget({ model: 'sixteen' });
     expect(text(el)).toContain('The Sixteen starts at $33,900.');
-    expect(text(el)).toContain("Most Sixteen projects run around $60,000 if the pod needs permits and we handle them, or $46,000 if the permit package isn't purchased or needed.");
+    expect(text(el)).toContain("Most Sixteen projects run around $52,000 if the pod needs permits and we handle them, or $46,000 if the permit package isn't purchased or needed.");
     expect(el.querySelector('h2')!.textContent).toBe('Still interested?');
     const range = el.querySelector('.mo-q__range')!;
     const options = el.querySelector('[data-question="budget"]')!;
@@ -247,7 +247,7 @@ describe('budget question', () => {
   it('times both lines by the pod count', () => {
     const el = budget({ model: 'sixteen', qty: 2 });
     expect(text(el)).toContain('2 Sixteens start at $67,800.');
-    expect(text(el)).toContain('For 2 pods, that is around $120,000 with our permit package, or $92,000 without it.');
+    expect(text(el)).toContain('For 2 pods, that is around $104,000 with our permit package, or $92,000 without it.');
   });
 
   it('offers the four answers and dispatches minio:answer', () => {
@@ -316,7 +316,7 @@ describe('budget question', () => {
       const el = budget({ model, value: 'over', qty: 2 });
       const offer = el.querySelector('.mo-q__range--offer')!;
       expect(text(offer)).toContain('2 Twelves start at $56,900.');
-      expect(text(offer)).toContain('For 2 pods, that is around $106,000 with our permit package, or $78,000 without it.');
+      expect(text(offer)).toContain('For 2 pods, that is around $92,000 with our permit package, or $78,000 without it.');
       const events = listen(el, 'minio:switch-model');
       button(el, 'Switch to the Twelve').click();
       expect(events).toEqual(['twelve']);
@@ -350,7 +350,8 @@ describe('copy and drawings', () => {
         if (id !== 'zip') {
           expect(c.options.map((o) => o.label), id).toContain(id === 'budget' ? 'Not sure yet' : "I'm not sure");
           expect(c.options.length, id).toBeGreaterThanOrEqual(2);
-          expect(c.options.length, id).toBeLessThanOrEqual(5);
+          // The spec's 2 to 5 answers; the inside checkboxes have 6 since the dry kitchenette (Fred, 2026-12-14).
+          expect(c.options.length, id).toBeLessThanOrEqual(id === 'inside' ? 6 : 5);
         }
       }
       if (id === 'budget' || NO_HELP.includes(id)) continue; // the price screen has its price lines, not a drawing
@@ -456,7 +457,7 @@ describe('renderQuestion: the "multi" kind (what is inside)', () => {
 
   it('shows one checkbox per option and Next disabled until something is ticked', () => {
     const el = draw();
-    expect(el.querySelectorAll('.mo-q__check input[type="checkbox"]')).toHaveLength(5);
+    expect(el.querySelectorAll('.mo-q__check input[type="checkbox"]')).toHaveLength(6);
     expect(button(el, 'Next').disabled).toBe(true);
     box(el, LABEL.kitchenette!).click();
     expect(button(el, 'Next').disabled).toBe(false);
@@ -482,6 +483,16 @@ describe('renderQuestion: the "multi" kind (what is inside)', () => {
     expect(ticked(el)).toEqual([LABEL.shower]);
     box(el, LABEL.half!).click();
     expect(ticked(el)).toEqual([LABEL.half]);
+  });
+
+  it('the kitchenette with a sink and the dry kitchenette are one or the other', () => {
+    const el = draw();
+    box(el, LABEL.kitchenette!).click();
+    box(el, LABEL.dryKitchenette!).click();
+    expect(ticked(el)).toEqual([LABEL.dryKitchenette]);
+    box(el, LABEL.half!).click();
+    box(el, LABEL.kitchenette!).click();
+    expect(ticked(el)).toEqual([LABEL.half, LABEL.kitchenette]);
   });
 
   it('half or shower stays with the kitchenette', () => {

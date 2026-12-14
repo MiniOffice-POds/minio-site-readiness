@@ -96,8 +96,8 @@ function zipControls(el: HTMLElement, q: QuestionView): HTMLElement {
 
 /** Options that stand alone: ticking one clears the rest. */
 const STANDALONE = ['none', 'unsure'];
-/** Options of which only one can be ticked (a half bath or a bath with a shower). */
-const EXCLUSIVE = ['half', 'shower'];
+/** Groups of which only one can be ticked: a half bath or a bath with a shower, and the two kitchenettes. */
+const EXCLUSIVE = [['half', 'shower'], ['kitchenette', 'dryKitchenette']];
 
 /** Checkboxes (kind 'multi'): Next stores everything ticked, as a list in option order. */
 function multiControls(el: HTMLElement, q: QuestionView, options: QuestionCopy['options']): HTMLElement {
@@ -124,7 +124,7 @@ function multiControls(el: HTMLElement, q: QuestionView, options: QuestionCopy['
       if (!input.checked) { ticked.delete(opt.value); sync(); return; }
       if (STANDALONE.includes(opt.value)) ticked.clear();
       else for (const v of STANDALONE) ticked.delete(v);
-      if (EXCLUSIVE.includes(opt.value)) for (const v of EXCLUSIVE) ticked.delete(v);
+      for (const group of EXCLUSIVE) if (group.includes(opt.value)) for (const v of group) ticked.delete(v);
       ticked.add(opt.value);
       sync();
     });

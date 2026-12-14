@@ -18,7 +18,7 @@ function payload(overrides: Partial<SubmissionPayload> = {}): SubmissionPayload 
   if (!location) throw new Error('test setup: no location for 98101');
   const recommendation: Recommendation = {
     model: 'sixteen', method: 'shedMule', craneFrom: null, base: 'gravel',
-    methodReason: null, baseReason: null, bathroom: 'none', kitchenette: false, amps: 30, door: 'standard',
+    methodReason: null, baseReason: null, bathroom: 'none', kitchenette: false, dryKitchenette: false, amps: 30, door: 'standard',
     ramps: false, takeDown: null, hardSurface: false, toCheck: [], notes: [],
   };
   const answers = { zip: '98101', panelDistance: '25to50' as const };
@@ -368,7 +368,7 @@ describe('buildFields', () => {
     expect(lines.slice(0, 3)).toEqual([
       `${copy('budget').title}: It's a stretch`, `${copy('when').title}: In 1 to 3 months`, `${copy('otherQuote').title}: Yes`,
     ]);
-    expect(lines).toContain(`${copy('inside').title}: A half bath (toilet and sink), A kitchenette`);
+    expect(lines).toContain(`${copy('inside').title}: A half bath (toilet and sink), A kitchenette with a sink`);
     expect(lines).toContain(`${copy('surface').title}: ${copy('surface').options.find((o) => o.value === 'grass')!.label}`);
     expect(lines.join('\n')).not.toContain('Photos');
   });

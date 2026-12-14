@@ -12,9 +12,9 @@ export const PERMIT_GUIDE_URL = 'https://minio-permit-guide.vercel.app/';
 const MODEL_NAME: Record<ModelId, string> = { twelve: 'Twelve', sixteen: 'Sixteen', station: 'Station Pod' };
 
 const EXTRA_NAME: Partial<Record<InsideItem, string>> = {
-  half: '1/2 bath', shower: '3/4 bath', kitchenette: 'Kitchenette',
+  half: '1/2 bath', shower: '3/4 bath', kitchenette: 'Kitchenette', dryKitchenette: 'Dry kitchenette',
 };
-const EXTRA_ORDER: InsideItem[] = ['half', 'shower', 'kitchenette'];
+const EXTRA_ORDER: InsideItem[] = ['half', 'shower', 'kitchenette', 'dryKitchenette'];
 
 // The Permit Guide offers the 3/4 bath only on a pod over 120 sq ft (its app.js, prepExtras), and its
 // prefill skips a box it hides. So the link never sends it for a smaller pod (the Twelve, 12 x 8 ft).
